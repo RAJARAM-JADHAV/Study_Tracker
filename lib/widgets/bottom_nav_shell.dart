@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../screens/attendance_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/profile_setup_screen.dart';
 
@@ -29,10 +30,10 @@ class _BottomNavShellState extends State<BottomNavShell> {
   int _selectedIndex = 0;
 
   String get _displayGreeting {
-    final String name = widget.userName.trim().isEmpty
+    final name = widget.userName.trim().isEmpty
         ? 'Student'
         : widget.userName.trim();
-    final String prefix = widget.greetingPrefix.trim();
+    final prefix = widget.greetingPrefix.trim();
     return prefix.isEmpty ? name : '$prefix $name';
   }
 
@@ -59,7 +60,7 @@ class _BottomNavShellState extends State<BottomNavShell> {
     showModalBottomSheet<void>(
       context: context,
       builder: (BuildContext sheetContext) {
-        final ThemeData theme = Theme.of(sheetContext);
+        final theme = Theme.of(sheetContext);
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -134,12 +135,7 @@ class _BottomNavShellState extends State<BottomNavShell> {
           onOpenSettings: _openSettingsSheet,
         );
       case 1:
-        return _PlaceholderTab(
-          icon: Icons.event_available_outlined,
-          title: 'Attendance Tracker',
-          subtitle: 'Coming in Milestone 3',
-          onOpenSettings: _openSettingsSheet,
-        );
+        return AttendanceScreen(onOpenSettings: _openSettingsSheet);
       case 2:
         return _PlaceholderTab(
           icon: Icons.menu_book_outlined,
@@ -229,7 +225,7 @@ class _PlaceholderTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
