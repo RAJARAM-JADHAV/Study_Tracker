@@ -44,18 +44,63 @@ jobs:
             fi
           fi
 
+      - name: Add ProGuard rules for release shrinking
+        run: |
+          cat << 'EOF' > android/app/proguard-rules.pro
+          -keepattributes InnerClasses
+          -keepattributes Signature
+          -keepattributes *Annotation*
+          -dontwarn sun.misc.**
+          -keep class com.dexterous.flutterlocalnotifications.** { *; }
+          -keep class com.google.gson.** { *; }
+          -keep class * extends com.google.gson.reflect.TypeToken { *; }
+          -keep class com.google.gson.internal.** { *; }
+          -keep class com.google.gson.stream.** { *; }
+          EOF
+
+      - name: Enable R8 shrinking in release build
+        run: |
+          python3 - << 'EOF'
+          import pathlib, re
+
+          gradle_path = pathlib.Path("android/app/build.gradle")
+          if gradle_path.exists():
+              text = gradle_path.read_text(encoding="utf-8")
+              pattern = r"(buildTypes\s*\{\s*release\s*\{[\s\S]*?signingConfig\s*=?\s*signingConfigs\.debug)"
+              replacement = (
+                  "\\1\n"
+                  "            minifyEnabled true\n"
+                  "            shrinkResources true\n"
+                  "            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
+              )
+              if "minifyEnabled true" not in text:
+                  new_text, count = re.subn(pattern, replacement, text, count=1)
+                  if count == 1:
+                      gradle_path.write_text(new_text, encoding="utf-8")
+                      print("Updated android/app/build.gradle with R8 shrinking.")
+                  else:
+                      print("Release block pattern not matched; keeping default build.gradle.")
+          EOF
+
       - name: Install dependencies
         run: flutter pub get
 
       - name: Analyze Dart code
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      - name: Build Debug APK
-        run: flutter build apk --debug
+      - name: Build small Release APKs (split per ABI)
+        run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols
 
-      - name: Upload APK Artifact
+      - name: Upload ARM64 APK (modern phones)
         uses: actions/upload-artifact@v4
         with:
-          name: study-tracker-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: study-tracker-arm64-apk
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          retention-days: 14
+
+      - name: Upload ARMv7 APK (older 32-bit phones)
+        uses: actions/upload-artifact@v4
+        with:
+          name: study-tracker-armv7-apk
+          path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
           retention-days: 14
