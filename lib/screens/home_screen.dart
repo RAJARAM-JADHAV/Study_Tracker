@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../db/database_helper.dart';
 import '../models/study_models.dart';
 import '../widgets/circular_gauge.dart';
 
 class HomeScreen extends StatefulWidget {
+  final String userName;
+  final String greetingPrefix;
+  final int semester;
   final VoidCallback onOpenSettings;
 
-  const HomeScreen({super.key, required this.onOpenSettings});
+  const HomeScreen({
+    super.key,
+    required this.userName,
+    required this.greetingPrefix,
+    required this.semester,
+    required this.onOpenSettings,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -26,9 +34,6 @@ class _HomeScreenState extends State<HomeScreen> {
     'Discipline is choosing what you want most over what you want now.',
   ];
 
-  String _userName = 'Raja Jadhav';
-  String _greetingPrefix = 'Mr/Mrs';
-  int _semester = 1;
   AttendanceSummary _monthlyAttendance =
       const AttendanceSummary(attended: 0, total: 0);
   AttendanceSummary _overallAttendance =
@@ -48,15 +53,26 @@ class _HomeScreenState extends State<HomeScreen> {
     return _dailyQuotes[dayIndex];
   }
 
-  Future<void> _loadDashboard() async {
-    final prefs = await SharedPreferences.getInstance();
-    final now = DateTime.now();
-    final yearMonth = DateFormat('yyyy-MM').format(now);
-    final today = DateFormat('yyyy-MM-dd').format(now);
+  String get _greetingText {
+    final String name = widget.userName.trim().isEmpty
+        ? 'Student'
+        : widget.userName.trim();
+    final String prefix = widget.greetingPrefix.trim();
+    if (prefix.isEmpty) {
+      return 'Hello $name';
+    }
+    return 'Hello $prefix $name';
+  }
 
-    final monthly =
+  Future<void> _loadDashboard() async {
+    final DateTime now = DateTime.now();
+    final String yearMonth = DateFormat('yyyy-MM').format(now);
+    final String today = DateFormat('yyyy-MM-dd').format(now);
+
+    final AttendanceSummary monthly =
         await DatabaseHelper.instance.getMonthlyAttendance(yearMonth);
-    final overall = await DatabaseHelper.instance.getOverallAttendance();
+    final AttendanceSummary overall =
+        await DatabaseHelper.instance.getOverallAttendance();
 
     final db = await DatabaseHelper.instance.database;
 
@@ -82,9 +98,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (!mounted) return;
     setState(() {
-      _userName = prefs.getString('user_name') ?? 'Raja Jadhav';
-      _greetingPrefix = prefs.getString('greeting_prefix') ?? 'Mr/Mrs';
-      _semester = prefs.getInt('semester') ?? 1;
       _monthlyAttendance = monthly;
       _overallAttendance = overall;
       _syllabusPercent = syllabusPct;
@@ -103,13 +116,13 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Hello $_greetingPrefix $_userName',
+              _greetingText,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
             Text(
-              'Semester $_semester • ${DateFormat('EEE, d MMM').format(DateTime.now())}',
+              'Semester ${widget.semester} • ${DateFormat('EEE, d MMM').format(DateTime.now())}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -179,7 +192,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             )
                           else
                             ..._alerts.map(
-                              (item) => ListTile(
+                              (TaskItem item) => ListTile(
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
                                 leading: Icon(
