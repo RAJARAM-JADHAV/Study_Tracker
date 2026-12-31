@@ -22,14 +22,10 @@ class ProfileSetupScreen extends StatefulWidget {
 }
 
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
-  static const List> _prefixOptions = [
-    {'label': 'Mr', 'value': 'Mr'},
-    {'label': 'Mrs', 'value': 'Mrs'},
-    {'label': 'Ms', 'value': 'Ms'},
-    {'label': 'None', 'value': ''},
-  ];
+  static const _prefixLabels = ['Mr', 'Mrs', 'Ms', 'None'];
+  static const _prefixValues = ['Mr', 'Mrs', 'Ms', ''];
 
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late String _selectedPrefix;
   late int _selectedSemester;
@@ -39,8 +35,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.initialName);
-    _selectedPrefix = widget.initialPrefix;
-    _selectedSemester = widget.initialSemester.clamp(1, 8);
+    _selectedPrefix = _prefixValues.contains(widget.initialPrefix)
+        ? widget.initialPrefix
+        : '';
+    _selectedSemester =
+        (widget.initialSemester >= 1 && widget.initialSemester <= 8)
+            ? widget.initialSemester
+            : 1;
   }
 
   @override
@@ -50,8 +51,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }
 
   String get _previewGreeting {
-    final String name = _nameController.text.trim();
-    final String displayName = name.isEmpty ? 'Your Name' : name;
+    final name = _nameController.text.trim();
+    final displayName = name.isEmpty ? 'Your Name' : name;
     if (_selectedPrefix.isEmpty) {
       return 'Hello $displayName';
     }
@@ -65,8 +66,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       _saving = true;
     });
 
-    final String cleanName = _nameController.text.trim();
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final cleanName = _nameController.text.trim();
+    final prefs = await SharedPreferences.getInstance();
     await prefs.setString('user_name', cleanName);
     await prefs.setString('greeting_prefix', _selectedPrefix);
     await prefs.setInt('semester', _selectedSemester);
@@ -81,7 +82,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: widget.isEditMode
@@ -179,10 +180,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: _prefixOptions.map((Map<String, String> option) {
-                    final String label = option['label'] ?? '';
-                    final String value = option['value'] ?? '';
-                    final bool isSelected = _selectedPrefix == value;
+                  children: List.generate(_prefixLabels.length, (int index) {
+                    final label = _prefixLabels[index];
+                    final value = _prefixValues[index];
+                    final isSelected = _selectedPrefix == value;
                     return ChoiceChip(
                       label: Text(label),
                       selected: isSelected,
@@ -194,7 +195,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         }
                       },
                     );
-                  }).toList(),
+                  }),
                 ),
                 const SizedBox(height: 20),
 
@@ -230,16 +231,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  items: List<DropdownMenuItem<int>>.generate(
-                    8,
-                    (int index) {
-                      final int sem = index + 1;
-                      return DropdownMenuItem<int>(
-                        value: sem,
-                        child: Text('Semester $sem'),
-                      );
-                    },
-                  ),
+                  items: List.generate(8, (int index) {
+                    final sem = index + 1;
+                    return DropdownMenuItem<int>(
+                      value: sem,
+                      child: Text('Semester $sem'),
+                    );
+                  }),
                   onChanged: (int? value) {
                     if (value != null) {
                       setState(() {
