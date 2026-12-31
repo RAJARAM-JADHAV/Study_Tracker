@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../db/database_helper.dart';
 import '../models/study_models.dart';
 import '../widgets/circular_gauge.dart';
+import 'monthly_reports_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final String userName;
@@ -38,6 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
       const AttendanceSummary(attended: 0, total: 0);
   AttendanceSummary _overallAttendance =
       const AttendanceSummary(attended: 0, total: 0);
+  String? _todayDayStatus;
   double _syllabusPercent = 0.0;
   List<TaskItem> _alerts = [];
   bool _loading = true;
@@ -49,15 +51,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String get _todayQuote {
-    final int dayIndex = DateTime.now().day % _dailyQuotes.length;
+    final dayIndex = DateTime.now().day % _dailyQuotes.length;
     return _dailyQuotes[dayIndex];
   }
 
   String get _greetingText {
-    final String name = widget.userName.trim().isEmpty
+    final name = widget.userName.trim().isEmpty
         ? 'Student'
         : widget.userName.trim();
-    final String prefix = widget.greetingPrefix.trim();
+    final prefix = widget.greetingPrefix.trim();
     if (prefix.isEmpty) {
       return 'Hello $name';
     }
@@ -65,14 +67,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadDashboard() async {
-    final DateTime now = DateTime.now();
-    final String yearMonth = DateFormat('yyyy-MM').format(now);
-    final String today = DateFormat('yyyy-MM-dd').format(now);
+    final now = DateTime.now();
+    final yearMonth = DateFormat('yyyy-MM').format(now);
+    final today = DateFormat('yyyy-MM-dd').format(now);
 
-    final AttendanceSummary monthly =
+    final monthly =
         await DatabaseHelper.instance.getMonthlyAttendance(yearMonth);
-    final AttendanceSummary overall =
-        await DatabaseHelper.instance.getOverallAttendance();
+    final overall = await DatabaseHelper.instance.getOverallAttendance();
+    final todayStatus = await DatabaseHelper.instance.getDayStatus(today);
 
     final db = await DatabaseHelper.instance.database;
 
@@ -100,15 +102,28 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _monthlyAttendance = monthly;
       _overallAttendance = overall;
+      _todayDayStatus = todayStatus;
       _syllabusPercent = syllabusPct;
       _alerts = alerts;
       _loading = false;
     });
   }
 
+  String _dayStatusLabel(String status) {
+    if (status == 'holiday') return 'Holiday Today';
+    if (status == 'exam') return 'Exam Day Today';
+    return 'Absent All Today';
+  }
+
+  Color _dayStatusColor(String status) {
+    if (status == 'holiday') return const Color(0xFF0284C7);
+    if (status == 'exam') return const Color(0xFF7C3AED);
+    return const Color(0xFFDC2626);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -192,7 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             )
                           else
                             ..._alerts.map(
-                              (TaskItem item) => ListTile(
+                              (item) => ListTile(
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
                                 leading: Icon(
@@ -213,38 +228,104 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Attendance Overview (Monthly + Overall)
+                  // Attendance Overview (tap to open Monthly Reports)
                   Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Attendance Overview',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const MonthlyReportsScreen(),
                           ),
-                          const SizedBox(height: 16),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: [
-                              CircularGauge(
-                                percentage: _monthlyAttendance.percentage,
-                                size: 84,
-                                strokeWidth: 8,
-                                label: 'This Month',
-                              ),
-                              CircularGauge(
-                                percentage: _overallAttendance.percentage,
-                                size: 84,
-                                strokeWidth: 8,
-                                label: 'Overall Sem',
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Attendance Overview',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                if (_todayDayStatus != null)
+                                  Container(
+                                    margin: const EdgeInsets.only(right: 6),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _dayStatusColor(_todayDayStatus!)
+                                          .withOpacity(0.14),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      _dayStatusLabel(_todayDayStatus!),
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        color:
+                                            _dayStatusColor(_todayDayStatus!),
+                                      ),
+                                    ),
+                                  ),
+                                Text(
+                                  'Reports',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 16,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              children: [
+                                CircularGauge(
+                                  percentage: _monthlyAttendance.percentage,
+                                  size: 84,
+                                  strokeWidth: 8,
+                                  label: 'This Month',
+                                ),
+                                CircularGauge(
+                                  percentage: _overallAttendance.percentage,
+                                  size: 84,
+                                  strokeWidth: 8,
+                                  label: 'Overall Sem',
+                                ),
+                              ],
+                            ),
+                            if (_monthlyAttendance.total > 0) ...[
+                              const SizedBox(height: 12),
+                              Center(
+                                child: Text(
+                                  _monthlyAttendance.percentage >= 75
+                                      ? 'Safe zone! Buffer: ${_monthlyAttendance.canSkipAt75} lecture(s).'
+                                      : 'Attend next ${_monthlyAttendance.neededFor75} lecture(s) to hit 75%.',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: _monthlyAttendance.percentage >= 75
+                                        ? const Color(0xFF16A34A)
+                                        : const Color(0xFFDC2626),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ],
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
