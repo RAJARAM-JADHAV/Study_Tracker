@@ -32,6 +32,18 @@ jobs:
             flutter create . --project-name study_tracker --platforms=android --org com.rajaram.studytracker
           fi
 
+      - name: Fix Kotlin version mismatch
+        run: |
+          if [ -f "android/settings.gradle" ]; then
+            sed -i 's/1\.7\.10/1.8.22/g' android/settings.gradle
+          fi
+          if [ -f "android/build.gradle" ]; then
+            sed -i 's/1\.7\.10/1.8.22/g' android/build.gradle
+            if ! grep -q "kotlin-stdlib:1.8.22" android/build.gradle; then
+              printf "\nsubprojects {\n    project.configurations.all {\n        resolutionStrategy {\n            force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'\n            force 'org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22'\n            force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'\n            force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'\n        }\n    }\n}\n" >> android/build.gradle
+            fi
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
