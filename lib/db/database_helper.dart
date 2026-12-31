@@ -1,7 +1,10 @@
+import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../models/study_models.dart';
+
+typedef SlotStatusMap = Map<int, String>;
 
 class DatabaseHelper {
   DatabaseHelper._internal();
@@ -18,12 +21,12 @@ class DatabaseHelper {
   }
 
   Future<Database> _initDatabase() async {
-    final String dbPath = await getDatabasesPath();
-    final String path = p.join(dbPath, 'study_tracker.db');
+    final dbPath = await getDatabasesPath();
+    final path = p.join(dbPath, 'study_tracker.db');
 
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: (Database db, int version) async {
         await db.execute('''
           CREATE TABLE timetable_slots (
@@ -34,7 +37,8 @@ class DatabaseHelper {
             start_time TEXT NOT NULL,
             end_time TEXT NOT NULL,
             is_extra INTEGER NOT NULL DEFAULT 0,
-            extra_date TEXT
+            extra_date TEXT,
+            is_active INTEGER NOT NULL DEFAULT 1
           )
         ''');
 
@@ -44,6 +48,10 @@ class DatabaseHelper {
             slot_id INTEGER NOT NULL,
             date TEXT NOT NULL,
             status TEXT NOT NULL,
+            subject_code TEXT NOT NULL DEFAULT '',
+            subject_name TEXT NOT NULL DEFAULT '',
+            start_time TEXT NOT NULL DEFAULT '',
+            end_time TEXT NOT NULL DEFAULT '',
             UNIQUE(slot_id, date)
           )
         ''');
@@ -51,6 +59,26 @@ class DatabaseHelper {
         await db.execute('''
           CREATE TABLE holidays (
             date TEXT PRIMARY KEY
+          )
+        ''');
+
+        await db.execute('''
+          CREATE TABLE day_statuses (
+            date TEXT PRIMARY KEY,
+            status TEXT NOT NULL
+          )
+        ''');
+
+        await db.execute('''
+          CREATE TABLE monthly_reports (
+            year_month TEXT PRIMARY KEY,
+            attended INTEGER NOT NULL DEFAULT 0,
+            total INTEGER NOT NULL DEFAULT 0,
+            holiday_days INTEGER NOT NULL DEFAULT 0,
+            exam_days INTEGER NOT NULL DEFAULT 0,
+            absent_days INTEGER NOT NULL DEFAULT 0,
+            subject_breakdown_json TEXT NOT NULL DEFAULT '[]',
+            updated_at TEXT NOT NULL
           )
         ''');
 
@@ -89,60 +117,453 @@ class DatabaseHelper {
           )
         ''');
       },
+      onUpgrade: (Database db, int oldVersion, int newVersion) async {
+        if (oldVersion < 2) {
+          await _safeExecute(
+            db,
+            'ALTER TABLE timetable_slots ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1',
+          );
+          await _safeExecute(
+            db,
+            "ALTER TABLE attendance_records ADD COLUMN subject_code TEXT NOT NULL DEFAULT ''",
+          );
+          await _safeExecute(
+            db,
+            "ALTER TABLE attendance_records ADD COLUMN subject_name TEXT NOT NULL DEFAULT ''",
+          );
+          await _safeExecute(
+            db,
+            "ALTER TABLE attendance_records ADD COLUMN start_time TEXT NOT NULL DEFAULT ''",
+          );
+          await _safeExecute(
+            db,
+            "ALTER TABLE attendance_records ADD COLUMN end_time TEXT NOT NULL DEFAULT ''",
+          );
+
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS day_statuses (
+              date TEXT PRIMARY KEY,
+              status TEXT NOT NULL
+            )
+          ''');
+
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS monthly_reports (
+              year_month TEXT PRIMARY KEY,
+              attended INTEGER NOT NULL DEFAULT 0,
+              total INTEGER NOT NULL DEFAULT 0,
+              holiday_days INTEGER NOT NULL DEFAULT 0,
+              exam_days INTEGER NOT NULL DEFAULT 0,
+              absent_days INTEGER NOT NULL DEFAULT 0,
+              subject_breakdown_json TEXT NOT NULL DEFAULT '[]',
+              updated_at TEXT NOT NULL
+            )
+          ''');
+
+          await _safeExecute(
+            db,
+            "INSERT OR IGNORE INTO day_statuses (date, status) SELECT date, 'holiday' FROM holidays",
+          );
+
+          await _safeExecute(db, '''
+            UPDATE attendance_records
+            SET
+              subject_code = COALESCE((SELECT subject_code FROM timetable_slots WHERE timetable_slots.id = attendance_records.slot_id), ''),
+              subject_name = COALESCE((SELECT subject_name FROM timetable_slots WHERE timetable_slots.id = attendance_records.slot_id), ''),
+              start_time = COALESCE((SELECT start_time FROM timetable_slots WHERE timetable_slots.id = attendance_records.slot_id), ''),
+              end_time = COALESCE((SELECT end_time FROM timetable_slots WHERE timetable_slots.id = attendance_records.slot_id), '')
+            WHERE subject_code = ''
+          ''');
+        }
+      },
     );
   }
 
-  // ---- Anti-spam Attendance Upsert ----
+  Future<void> _safeExecute(Database db, String sql) async {
+    try {
+      await db.execute(sql);
+    } catch (_) {
+      // Ignore if column already exists on partial schema.
+    }
+  }
+
+  // ---- Non-Destructive Timetable Management ----
+  Future<int> addTimetableSlot(TimetableSlot slot) async {
+    final db = await database;
+    final data = slot.toMap();
+    data.remove('id');
+    return db.insert('timetable_slots', data);
+  }
+
+  Future<List<TimetableSlot>> getRegularSlotsForDay(String dayOfWeek) async {
+    final db = await database;
+    final rows = await db.query(
+      'timetable_slots',
+      where: 'day_of_week = ? AND is_extra = 0 AND is_active = 1',
+      whereArgs: [dayOfWeek],
+      orderBy: 'start_time ASC',
+    );
+    return rows.map((row) => TimetableSlot.fromMap(row)).toList();
+  }
+
+  Future<List<TimetableSlot>> getAllActiveRegularSlots() async {
+    final db = await database;
+    final rows = await db.query(
+      'timetable_slots',
+      where: 'is_extra = 0 AND is_active = 1',
+      orderBy: 'day_of_week ASC, start_time ASC',
+    );
+    return rows.map((row) => TimetableSlot.fromMap(row)).toList();
+  }
+
+  Future<List<TimetableSlot>> getSlotsForDate({
+    required String date,
+    required String dayOfWeek,
+  }) async {
+    final db = await database;
+    final rows = await db.query(
+      'timetable_slots',
+      where:
+          'is_active = 1 AND ((is_extra = 0 AND day_of_week = ?) OR (is_extra = 1 AND extra_date = ?))',
+      whereArgs: [dayOfWeek, date],
+      orderBy: 'start_time ASC',
+    );
+    return rows.map((row) => TimetableSlot.fromMap(row)).toList();
+  }
+
+  Future<void> archiveTimetableSlot(int slotId) async {
+    final db = await database;
+    await db.update(
+      'timetable_slots',
+      {'is_active': 0},
+      where: 'id = ?',
+      whereArgs: [slotId],
+    );
+  }
+
+  Future<void> replaceTimetableSlot({
+    required int oldSlotId,
+    required TimetableSlot newSlot,
+  }) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.update(
+        'timetable_slots',
+        {'is_active': 0},
+        where: 'id = ?',
+        whereArgs: [oldSlotId],
+      );
+      final data = newSlot.toMap();
+      data.remove('id');
+      data['is_active'] = 1;
+      await txn.insert('timetable_slots', data);
+    });
+  }
+
+  Future<void> archiveEntireWeeklyTimetable() async {
+    final db = await database;
+    await db.update(
+      'timetable_slots',
+      {'is_active': 0},
+      where: 'is_extra = 0 AND is_active = 1',
+    );
+  }
+
+  Future<void> deleteExtraSlot({
+    required int slotId,
+    required String date,
+  }) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'attendance_records',
+        where: 'slot_id = ? AND date = ?',
+        whereArgs: [slotId, date],
+      );
+      await txn.delete(
+        'timetable_slots',
+        where: 'id = ? AND is_extra = 1',
+        whereArgs: [slotId],
+      );
+    });
+    if (date.length >= 7) {
+      await refreshMonthlyReport(date.substring(0, 7));
+    }
+  }
+
+  Future<List<SubjectAttendanceStat>> getKnownSubjects() async {
+    final db = await database;
+    final Map<String, SubjectAttendanceStat> byCode = {};
+
+    final slotRows = await db.query(
+      'timetable_slots',
+      columns: ['subject_code', 'subject_name'],
+    );
+    for (final row in slotRows) {
+      final code = (row['subject_code'] as String? ?? '').trim().toUpperCase();
+      final name = (row['subject_name'] as String? ?? '').trim();
+      if (code.isNotEmpty && name.isNotEmpty) {
+        byCode[code] = SubjectAttendanceStat(
+          subjectCode: code,
+          subjectName: name,
+          attended: 0,
+          total: 0,
+        );
+      }
+    }
+
+    final attRows = await db.query(
+      'attendance_records',
+      columns: ['subject_code', 'subject_name'],
+    );
+    for (final row in attRows) {
+      final code = (row['subject_code'] as String? ?? '').trim().toUpperCase();
+      final name = (row['subject_name'] as String? ?? '').trim();
+      if (code.isNotEmpty && name.isNotEmpty && !byCode.containsKey(code)) {
+        byCode[code] = SubjectAttendanceStat(
+          subjectCode: code,
+          subjectName: name,
+          attended: 0,
+          total: 0,
+        );
+      }
+    }
+
+    final result = byCode.values.toList();
+    result.sort((a, b) => a.subjectName.compareTo(b.subjectName));
+    return result;
+  }
+
+  // ---- Anti-Spam Attendance Upsert (with Snapshot) ----
   Future<void> markAttendance({
     required int slotId,
     required String date,
     required String status,
+    String? subjectCode,
+    String? subjectName,
+    String? startTime,
+    String? endTime,
   }) async {
-    final Database db = await database;
+    final db = await database;
+    var code = subjectCode ?? '';
+    var name = subjectName ?? '';
+    var start = startTime ?? '';
+    var end = endTime ?? '';
+
+    if (code.isEmpty || name.isEmpty) {
+      final slotRows = await db.query(
+        'timetable_slots',
+        where: 'id = ?',
+        whereArgs: [slotId],
+        limit: 1,
+      );
+      if (slotRows.isNotEmpty) {
+        final s = slotRows.first;
+        if (code.isEmpty) code = s['subject_code'] as String? ?? '';
+        if (name.isEmpty) name = s['subject_name'] as String? ?? '';
+        if (start.isEmpty) start = s['start_time'] as String? ?? '';
+        if (end.isEmpty) end = s['end_time'] as String? ?? '';
+      }
+    }
+
     await db.insert(
       'attendance_records',
-      <String, Object?>{
+      {
         'slot_id': slotId,
         'date': date,
         'status': status,
+        'subject_code': code.trim().toUpperCase(),
+        'subject_name': name.trim(),
+        'start_time': start,
+        'end_time': end,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
-  }
 
-  // ---- Holidays (with Undo) ----
-  Future<void> setHoliday(String date, bool isHoliday) async {
-    final Database db = await database;
-    if (isHoliday) {
-      await db.insert(
-        'holidays',
-        <String, Object?>{'date': date},
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
-    } else {
-      await db.delete(
-        'holidays',
-        where: 'date = ?',
-        whereArgs: <Object?>[date],
-      );
+    if (status == 'present') {
+      final currentDayStatus = await getDayStatus(date);
+      if (currentDayStatus == 'absent_day') {
+        await db.delete(
+          'day_statuses',
+          where: 'date = ?',
+          whereArgs: [date],
+        );
+      }
+    }
+
+    if (date.length >= 7) {
+      await refreshMonthlyReport(date.substring(0, 7));
     }
   }
 
-  Future<bool> isHoliday(String date) async {
-    final Database db = await database;
+  Future<SlotStatusMap> getAttendanceMapForDate(String date) async {
+    final db = await database;
     final rows = await db.query(
-      'holidays',
+      'attendance_records',
+      columns: ['slot_id', 'status'],
       where: 'date = ?',
-      whereArgs: <Object?>[date],
-      limit: 1,
+      whereArgs: [date],
     );
-    return rows.isNotEmpty;
+    final SlotStatusMap result = {};
+    for (final row in rows) {
+      final id = row['slot_id'] as int?;
+      final st = row['status'] as String?;
+      if (id != null && st != null) {
+        result[id] = st;
+      }
+    }
+    return result;
   }
 
-  // ---- Attendance Math (Overall & Monthly) ----
+  Future<void> markAllSlotsAbsent({
+    required String date,
+    required String dayOfWeek,
+    bool setWholeDayFlag = false,
+  }) async {
+    final db = await database;
+    final slots = await getSlotsForDate(date: date, dayOfWeek: dayOfWeek);
+
+    await db.transaction((txn) async {
+      if (setWholeDayFlag) {
+        await txn.insert(
+          'day_statuses',
+          {'date': date, 'status': 'absent_day'},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        await txn.delete('holidays', where: 'date = ?', whereArgs: [date]);
+      }
+
+      for (final slot in slots) {
+        final slotId = slot.id;
+        if (slotId == null) continue;
+        await txn.insert(
+          'attendance_records',
+          {
+            'slot_id': slotId,
+            'date': date,
+            'status': 'absent',
+            'subject_code': slot.subjectCode.trim().toUpperCase(),
+            'subject_name': slot.subjectName.trim(),
+            'start_time': slot.startTime,
+            'end_time': slot.endTime,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
+
+    if (date.length >= 7) {
+      await refreshMonthlyReport(date.substring(0, 7));
+    }
+  }
+
+  // ---- Day Statuses: 'holiday', 'exam', 'absent_day' ----
+  Future<String?> getDayStatus(String date) async {
+    final db = await database;
+    final rows = await db.query(
+      'day_statuses',
+      columns: ['status'],
+      where: 'date = ?',
+      whereArgs: [date],
+      limit: 1,
+    );
+    if (rows.isNotEmpty) {
+      return rows.first['status'] as String?;
+    }
+    return null;
+  }
+
+  Future<void> setDayStatus({
+    required String date,
+    required String dayOfWeek,
+    required String? status,
+    bool clearAttendance = false,
+  }) async {
+    final db = await database;
+
+    if (status == null) {
+      await db.transaction((txn) async {
+        await txn.delete('day_statuses', where: 'date = ?', whereArgs: [date]);
+        await txn.delete('holidays', where: 'date = ?', whereArgs: [date]);
+        if (clearAttendance) {
+          await txn.delete(
+            'attendance_records',
+            where: 'date = ?',
+            whereArgs: [date],
+          );
+        }
+      });
+      if (date.length >= 7) {
+        await refreshMonthlyReport(date.substring(0, 7));
+      }
+      return;
+    }
+
+    if (status == 'absent_day') {
+      await markAllSlotsAbsent(
+        date: date,
+        dayOfWeek: dayOfWeek,
+        setWholeDayFlag: true,
+      );
+      return;
+    }
+
+    // 'holiday' or 'exam': exclude day from attendance %
+    await db.transaction((txn) async {
+      await txn.insert(
+        'day_statuses',
+        {'date': date, 'status': status},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      if (status == 'holiday') {
+        await txn.insert(
+          'holidays',
+          {'date': date},
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      } else {
+        await txn.delete('holidays', where: 'date = ?', whereArgs: [date]);
+      }
+      await txn.delete(
+        'attendance_records',
+        where: 'date = ?',
+        whereArgs: [date],
+      );
+    });
+
+    if (date.length >= 7) {
+      await refreshMonthlyReport(date.substring(0, 7));
+    }
+  }
+
+  // Backward-compatible holiday helpers
+  Future<void> setHoliday(String date, bool isHoliday) async {
+    final parsed = DateTime.tryParse(date) ?? DateTime.now();
+    const weekDays = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    await setDayStatus(
+      date: date,
+      dayOfWeek: weekDays[parsed.weekday - 1],
+      status: isHoliday ? 'holiday' : null,
+    );
+  }
+
+  Future<bool> isHoliday(String date) async {
+    final status = await getDayStatus(date);
+    return status == 'holiday';
+  }
+
+  // ---- Attendance Math (Overall, Monthly & Per-Subject from Snapshots) ----
   Future<AttendanceSummary> getOverallAttendance() async {
-    final Database db = await database;
-    final rows = await db.query('attendance_records');
+    final db = await database;
+    final rows = await db.query('attendance_records', columns: ['status']);
     int attended = 0;
     for (final row in rows) {
       if (row['status'] == 'present') {
@@ -153,12 +574,12 @@ class DatabaseHelper {
   }
 
   Future<AttendanceSummary> getMonthlyAttendance(String yearMonth) async {
-    // yearMonth format: 'YYYY-MM'
-    final Database db = await database;
+    final db = await database;
     final rows = await db.query(
       'attendance_records',
+      columns: ['status'],
       where: 'date LIKE ?',
-      whereArgs: <Object?>['$yearMonth%'],
+      whereArgs: ['$yearMonth%'],
     );
     int attended = 0;
     for (final row in rows) {
@@ -169,14 +590,164 @@ class DatabaseHelper {
     return AttendanceSummary(attended: attended, total: rows.length);
   }
 
+  Future<List<SubjectAttendanceStat>> getSubjectStats({
+    String? yearMonth,
+  }) async {
+    final db = await database;
+    final rows = yearMonth == null
+        ? await db.query('attendance_records')
+        : await db.query(
+            'attendance_records',
+            where: 'date LIKE ?',
+            whereArgs: ['$yearMonth%'],
+          );
+
+    final Map<String, String> names = {};
+    final Map<String, int> attendedMap = {};
+    final Map<String, int> totalMap = {};
+
+    for (final row in rows) {
+      final rawCode = (row['subject_code'] as String? ?? '').trim().toUpperCase();
+      final code = rawCode.isEmpty ? 'GEN' : rawCode;
+      final rawName = (row['subject_name'] as String? ?? '').trim();
+      final name = rawName.isEmpty ? code : rawName;
+
+      names[code] = name;
+      totalMap[code] = (totalMap[code] ?? 0) + 1;
+      if (row['status'] == 'present') {
+        attendedMap[code] = (attendedMap[code] ?? 0) + 1;
+      }
+    }
+
+    final List<SubjectAttendanceStat> list = [];
+    for (final entry in totalMap.entries) {
+      final code = entry.key;
+      list.add(
+        SubjectAttendanceStat(
+          subjectCode: code,
+          subjectName: names[code] ?? code,
+          attended: attendedMap[code] ?? 0,
+          total: entry.value,
+        ),
+      );
+    }
+    list.sort((a, b) => a.subjectName.compareTo(b.subjectName));
+    return list;
+  }
+
+  // ---- Lightweight Stored Monthly Reports ----
+  Future<MonthlyReport> refreshMonthlyReport(String yearMonth) async {
+    final db = await database;
+    final summary = await getMonthlyAttendance(yearMonth);
+    final subjects = await getSubjectStats(yearMonth: yearMonth);
+
+    final dayRows = await db.query(
+      'day_statuses',
+      columns: ['status'],
+      where: 'date LIKE ?',
+      whereArgs: ['$yearMonth%'],
+    );
+
+    int holidayDays = 0;
+    int examDays = 0;
+    int absentDays = 0;
+    for (final row in dayRows) {
+      final st = row['status'] as String?;
+      if (st == 'holiday') holidayDays++;
+      if (st == 'exam') examDays++;
+      if (st == 'absent_day') absentDays++;
+    }
+
+    final report = MonthlyReport(
+      yearMonth: yearMonth,
+      attended: summary.attended,
+      total: summary.total,
+      holidayDays: holidayDays,
+      examDays: examDays,
+      absentDays: absentDays,
+      subjects: subjects,
+      updatedAt: DateTime.now().toIso8601String(),
+    );
+
+    final currentMonth = DateFormat('yyyy-MM').format(DateTime.now());
+    final isEmptyPastMonth = yearMonth != currentMonth &&
+        summary.total == 0 &&
+        holidayDays == 0 &&
+        examDays == 0 &&
+        absentDays == 0;
+
+    if (isEmptyPastMonth) {
+      await db.delete(
+        'monthly_reports',
+        where: 'year_month = ?',
+        whereArgs: [yearMonth],
+      );
+    } else {
+      await db.insert(
+        'monthly_reports',
+        report.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+
+    return report;
+  }
+
+  Future<List<MonthlyReport>> getAllMonthlyReports() async {
+    final db = await database;
+    final currentMonth = DateFormat('yyyy-MM').format(DateTime.now());
+
+    // Keep current month synced
+    await refreshMonthlyReport(currentMonth);
+
+    // Ensure any month with stored attendance/day statuses has a report
+    final months = <String>{currentMonth};
+    final attMonths = await db.rawQuery(
+      'SELECT DISTINCT substr(date, 1, 7) AS ym FROM attendance_records',
+    );
+    for (final row in attMonths) {
+      final ym = row['ym'] as String?;
+      if (ym != null && ym.length == 7) months.add(ym);
+    }
+    final statusMonths = await db.rawQuery(
+      'SELECT DISTINCT substr(date, 1, 7) AS ym FROM day_statuses',
+    );
+    for (final row in statusMonths) {
+      final ym = row['ym'] as String?;
+      if (ym != null && ym.length == 7) months.add(ym);
+    }
+
+    final storedRows = await db.query(
+      'monthly_reports',
+      columns: ['year_month'],
+    );
+    final storedSet = <String>{};
+    for (final row in storedRows) {
+      final ym = row['year_month'] as String?;
+      if (ym != null) storedSet.add(ym);
+    }
+
+    for (final ym in months) {
+      if (!storedSet.contains(ym)) {
+        await refreshMonthlyReport(ym);
+      }
+    }
+
+    final allRows = await db.query(
+      'monthly_reports',
+      orderBy: 'year_month DESC',
+    );
+    return allRows.map((row) => MonthlyReport.fromMap(row)).toList();
+  }
+
   // ---- Focus Hours Math ----
   Future<int> getFocusSecondsForDate(String date) async {
-    final Database db = await database;
+    final db = await database;
     final rows = await db.query(
       'focus_sessions',
-      columns: <String>['duration_seconds'],
+      columns: ['duration_seconds'],
       where: 'date = ?',
-      whereArgs: <Object?>[date],
+      whereArgs: [date],
     );
     int total = 0;
     for (final row in rows) {
