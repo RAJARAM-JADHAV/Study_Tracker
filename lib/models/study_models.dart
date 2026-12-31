@@ -1,12 +1,15 @@
+import 'dart:convert';
+
 class TimetableSlot {
   final int? id;
   final String dayOfWeek; // 'Monday' .. 'Sunday'
   final String subjectCode;
   final String subjectName;
-  final String startTime; // e.g., '09:00'
-  final String endTime; // e.g., '10:00'
-  final bool isExtra; // true = sudden one-off lecture, does not alter weekly timetable
+  final String startTime; // 'HH:mm' (24-hr for sorting)
+  final String endTime; // 'HH:mm'
+  final bool isExtra; // true = sudden one-off lecture
   final String? extraDate; // 'YYYY-MM-DD' when isExtra == true
+  final bool isActive; // false = archived so past data stays safe
 
   const TimetableSlot({
     this.id,
@@ -17,9 +20,10 @@ class TimetableSlot {
     required this.endTime,
     this.isExtra = false,
     this.extraDate,
+    this.isActive = true,
   });
 
-  Map<String, Object?> toMap() => <String, Object?>{
+  Map<String, Object?> toMap() => {
         'id': id,
         'day_of_week': dayOfWeek,
         'subject_code': subjectCode,
@@ -28,6 +32,7 @@ class TimetableSlot {
         'end_time': endTime,
         'is_extra': isExtra ? 1 : 0,
         'extra_date': extraDate,
+        'is_active': isActive ? 1 : 0,
       };
 
   factory TimetableSlot.fromMap(Map<String, Object?> map) => TimetableSlot(
@@ -39,6 +44,7 @@ class TimetableSlot {
         endTime: map['end_time'] as String,
         isExtra: (map['is_extra'] as int? ?? 0) == 1,
         extraDate: map['extra_date'] as String?,
+        isActive: (map['is_active'] as int? ?? 1) == 1,
       );
 }
 
@@ -47,19 +53,31 @@ class AttendanceRecord {
   final int slotId;
   final String date; // 'YYYY-MM-DD'
   final String status; // 'present' or 'absent'
+  final String subjectCode; // snapshot preserved across timetable edits
+  final String subjectName; // snapshot preserved across timetable edits
+  final String startTime; // snapshot preserved across timetable edits
+  final String endTime; // snapshot preserved across timetable edits
 
   const AttendanceRecord({
     this.id,
     required this.slotId,
     required this.date,
     required this.status,
+    this.subjectCode = '',
+    this.subjectName = '',
+    this.startTime = '',
+    this.endTime = '',
   });
 
-  Map<String, Object?> toMap() => <String, Object?>{
+  Map<String, Object?> toMap() => {
         'id': id,
         'slot_id': slotId,
         'date': date,
         'status': status,
+        'subject_code': subjectCode,
+        'subject_name': subjectName,
+        'start_time': startTime,
+        'end_time': endTime,
       };
 
   factory AttendanceRecord.fromMap(Map<String, Object?> map) => AttendanceRecord(
@@ -67,6 +85,10 @@ class AttendanceRecord {
         slotId: map['slot_id'] as int,
         date: map['date'] as String,
         status: map['status'] as String,
+        subjectCode: map['subject_code'] as String? ?? '',
+        subjectName: map['subject_name'] as String? ?? '',
+        startTime: map['start_time'] as String? ?? '',
+        endTime: map['end_time'] as String? ?? '',
       );
 }
 
@@ -77,6 +99,130 @@ class AttendanceSummary {
   const AttendanceSummary({required this.attended, required this.total});
 
   double get percentage => total == 0 ? 0.0 : (attended / total) * 100.0;
+
+  int get neededFor75 {
+    if (total == 0 || attended * 4 >= total * 3) return 0;
+    return (total * 3) - (attended * 4);
+  }
+
+  int get canSkipAt75 {
+    if (total == 0 || attended * 4 < total * 3) return 0;
+    return ((attended * 4) - (total * 3)) ~/ 3;
+  }
+}
+
+class SubjectAttendanceStat {
+  final String subjectCode;
+  final String subjectName;
+  final int attended;
+  final int total;
+
+  const SubjectAttendanceStat({
+    required this.subjectCode,
+    required this.subjectName,
+    required this.attended,
+    required this.total,
+  });
+
+  double get percentage => total == 0 ? 0.0 : (attended / total) * 100.0;
+
+  int get neededFor75 {
+    if (total == 0 || attended * 4 >= total * 3) return 0;
+    return (total * 3) - (attended * 4);
+  }
+
+  int get canSkipAt75 {
+    if (total == 0 || attended * 4 < total * 3) return 0;
+    return ((attended * 4) - (total * 3)) ~/ 3;
+  }
+
+  Map<String, Object?> toJsonMap() => {
+        'subject_code': subjectCode,
+        'subject_name': subjectName,
+        'attended': attended,
+        'total': total,
+      };
+
+  factory SubjectAttendanceStat.fromJsonMap(Map<String, dynamic> map) =>
+      SubjectAttendanceStat(
+        subjectCode: map['subject_code'] as String? ?? '',
+        subjectName: map['subject_name'] as String? ?? 'Unknown Subject',
+        attended: (map['attended'] as num? ?? 0).toInt(),
+        total: (map['total'] as num? ?? 0).toInt(),
+      );
+}
+
+class MonthlyReport {
+  final String yearMonth; // 'YYYY-MM'
+  final int attended;
+  final int total;
+  final int holidayDays;
+  final int examDays;
+  final int absentDays;
+  final List<SubjectAttendanceStat> subjects;
+  final String updatedAt;
+
+  const MonthlyReport({
+    required this.yearMonth,
+    required this.attended,
+    required this.total,
+    required this.holidayDays,
+    required this.examDays,
+    required this.absentDays,
+    required this.subjects,
+    required this.updatedAt,
+  });
+
+  double get percentage => total == 0 ? 0.0 : (attended / total) * 100.0;
+
+  int get neededFor75 {
+    if (total == 0 || attended * 4 >= total * 3) return 0;
+    return (total * 3) - (attended * 4);
+  }
+
+  int get canSkipAt75 {
+    if (total == 0 || attended * 4 < total * 3) return 0;
+    return ((attended * 4) - (total * 3)) ~/ 3;
+  }
+
+  Map<String, Object?> toMap() => {
+        'year_month': yearMonth,
+        'attended': attended,
+        'total': total,
+        'holiday_days': holidayDays,
+        'exam_days': examDays,
+        'absent_days': absentDays,
+        'subject_breakdown_json': jsonEncode(
+          subjects.map((s) => s.toJsonMap()).toList(),
+        ),
+        'updated_at': updatedAt,
+      };
+
+  factory MonthlyReport.fromMap(Map<String, Object?> map) {
+    final List<SubjectAttendanceStat> parsedSubjects = [];
+    final rawJson = map['subject_breakdown_json'] as String? ?? '[]';
+    try {
+      final decoded = jsonDecode(rawJson) as List<dynamic>;
+      for (final item in decoded) {
+        if (item is Map<String, dynamic>) {
+          parsedSubjects.add(SubjectAttendanceStat.fromJsonMap(item));
+        }
+      }
+    } catch (_) {
+      // Keep empty list if JSON is malformed.
+    }
+
+    return MonthlyReport(
+      yearMonth: map['year_month'] as String? ?? '',
+      attended: map['attended'] as int? ?? 0,
+      total: map['total'] as int? ?? 0,
+      holidayDays: map['holiday_days'] as int? ?? 0,
+      examDays: map['exam_days'] as int? ?? 0,
+      absentDays: map['absent_days'] as int? ?? 0,
+      subjects: parsedSubjects,
+      updatedAt: map['updated_at'] as String? ?? '',
+    );
+  }
 }
 
 class SyllabusItem {
@@ -87,7 +233,7 @@ class SyllabusItem {
   final String moduleName;
   final String topicTitle;
   final bool isCompleted;
-  final bool isPyq; // true = PYQ / question checklist item
+  final bool isPyq;
 
   const SyllabusItem({
     this.id,
@@ -100,7 +246,7 @@ class SyllabusItem {
     this.isPyq = false,
   });
 
-  Map<String, Object?> toMap() => <String, Object?>{
+  Map<String, Object?> toMap() => {
         'id': id,
         'semester': semester,
         'subject_code': subjectCode,
@@ -144,7 +290,7 @@ class TaskItem {
     this.status = 'process',
   });
 
-  Map<String, Object?> toMap() => <String, Object?>{
+  Map<String, Object?> toMap() => {
         'id': id,
         'title': title,
         'type': type,
@@ -180,7 +326,7 @@ class FocusSession {
     required this.mode,
   });
 
-  Map<String, Object?> toMap() => <String, Object?>{
+  Map<String, Object?> toMap() => {
         'id': id,
         'date': date,
         'duration_seconds': durationSeconds,
