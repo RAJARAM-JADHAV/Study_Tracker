@@ -1,20 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'screens/profile_setup_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/bottom_nav_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final prefs = await SharedPreferences.getInstance();
-  final isDark = prefs.getBool('is_dark_mode') ?? false;
-  runApp(StudyTrackerApp(initialDarkMode: isDark));
+  final SharedPreferences prefs = await SharedPreferences.getInstance();
+  final bool isDark = prefs.getBool('is_dark_mode') ?? false;
+  final bool profileDone = prefs.getBool('profile_setup_done') ?? false;
+  final String userName = prefs.getString('user_name') ?? '';
+  final String greetingPrefix = prefs.getString('greeting_prefix') ?? '';
+  final int semester = prefs.getInt('semester') ?? 1;
+
+  runApp(
+    StudyTrackerApp(
+      initialDarkMode: isDark,
+      initialProfileDone: profileDone,
+      initialUserName: userName,
+      initialGreetingPrefix: greetingPrefix,
+      initialSemester: semester,
+    ),
+  );
 }
 
 class StudyTrackerApp extends StatefulWidget {
   final bool initialDarkMode;
+  final bool initialProfileDone;
+  final String initialUserName;
+  final String initialGreetingPrefix;
+  final int initialSemester;
 
-  const StudyTrackerApp({super.key, required this.initialDarkMode});
+  const StudyTrackerApp({
+    super.key,
+    required this.initialDarkMode,
+    this.initialProfileDone = false,
+    this.initialUserName = '',
+    this.initialGreetingPrefix = '',
+    this.initialSemester = 1,
+  });
 
   @override
   State<StudyTrackerApp> createState() => _StudyTrackerAppState();
@@ -22,19 +47,36 @@ class StudyTrackerApp extends StatefulWidget {
 
 class _StudyTrackerAppState extends State<StudyTrackerApp> {
   late bool _isDarkMode;
+  late bool _profileDone;
+  late String _userName;
+  late String _greetingPrefix;
+  late int _semester;
 
   @override
   void initState() {
     super.initState();
     _isDarkMode = widget.initialDarkMode;
+    _profileDone = widget.initialProfileDone;
+    _userName = widget.initialUserName;
+    _greetingPrefix = widget.initialGreetingPrefix;
+    _semester = widget.initialSemester;
   }
 
   Future<void> _toggleTheme() async {
-    final prefs = await SharedPreferences.getInstance();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
     setState(() {
       _isDarkMode = !_isDarkMode;
     });
     await prefs.setBool('is_dark_mode', _isDarkMode);
+  }
+
+  void _handleProfileUpdated(String name, String prefix, int semester) {
+    setState(() {
+      _userName = name;
+      _greetingPrefix = prefix;
+      _semester = semester;
+      _profileDone = true;
+    });
   }
 
   @override
@@ -45,7 +87,23 @@ class _StudyTrackerAppState extends State<StudyTrackerApp> {
       theme: AppTheme.lightTheme(),
       darkTheme: AppTheme.darkTheme(),
       themeMode: _isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      home: BottomNavShell(onToggleTheme: _toggleTheme),
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        child: _profileDone
+            ? BottomNavShell(
+                key: const ValueKey<String>('main_shell'),
+                userName: _userName,
+                greetingPrefix: _greetingPrefix,
+                semester: _semester,
+                isDarkMode: _isDarkMode,
+                onToggleTheme: _toggleTheme,
+                onProfileUpdated: _handleProfileUpdated,
+              )
+            : ProfileSetupScreen(
+                key: const ValueKey<String>('profile_setup'),
+                onSaved: _handleProfileUpdated,
+              ),
+      ),
     );
   }
 }
