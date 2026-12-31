@@ -130,7 +130,7 @@ class DatabaseHelper {
 
   Future<bool> isHoliday(String date) async {
     final Database db = await database;
-    final List> rows = await db.query(
+    final rows = await db.query(
       'holidays',
       where: 'date = ?',
       whereArgs: <Object?>[date],
@@ -142,9 +142,9 @@ class DatabaseHelper {
   // ---- Attendance Math (Overall & Monthly) ----
   Future<AttendanceSummary> getOverallAttendance() async {
     final Database db = await database;
-    final List> rows = await db.query('attendance_records');
+    final rows = await db.query('attendance_records');
     int attended = 0;
-    for (final Map<String, Object?> row in rows) {
+    for (final row in rows) {
       if (row['status'] == 'present') {
         attended++;
       }
@@ -155,13 +155,13 @@ class DatabaseHelper {
   Future<AttendanceSummary> getMonthlyAttendance(String yearMonth) async {
     // yearMonth format: 'YYYY-MM'
     final Database db = await database;
-    final List> rows = await db.query(
+    final rows = await db.query(
       'attendance_records',
       where: 'date LIKE ?',
       whereArgs: <Object?>['$yearMonth%'],
     );
     int attended = 0;
-    for (final Map<String, Object?> row in rows) {
+    for (final row in rows) {
       if (row['status'] == 'present') {
         attended++;
       }
@@ -172,14 +172,14 @@ class DatabaseHelper {
   // ---- Focus Hours Math ----
   Future<int> getFocusSecondsForDate(String date) async {
     final Database db = await database;
-    final List> rows = await db.query(
+    final rows = await db.query(
       'focus_sessions',
       columns: <String>['duration_seconds'],
       where: 'date = ?',
       whereArgs: <Object?>[date],
     );
     int total = 0;
-    for (final Map<String, Object?> row in rows) {
+    for (final row in rows) {
       total += (row['duration_seconds'] as int? ?? 0);
     }
     return total;
