@@ -183,7 +183,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
 
     _completing = false;
     if (!mounted) return;
-    _showToast('Awesome! Saved $minutes-minute focus session.');
+    _showToast('Awesome! Saved ' + minutes.toString() + '-minute focus session.');
   }
 
   Future<void> _toggleStartPause() async {
@@ -245,7 +245,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     await _persistTimerState();
     await _loadStats();
     if (!mounted) return;
-    _showToast('Saved ${_formatDurationShort(elapsed)} focus session!');
+    _showToast('Saved ' + _formatDurationShort(elapsed) + ' focus session!');
   }
 
   Future<void> _switchMode(String newMode) async {
@@ -277,7 +277,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       return;
     }
     final controller =
-        TextEditingController(text: '${_targetSeconds ~/ 60}');
+        TextEditingController(text: (_targetSeconds ~/ 60).toString());
     final minutes = await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -314,15 +314,6 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _deleteSession(FocusSession session) async {
-    final id = session.id;
-    if (id == null) return;
-    await DatabaseHelper.instance.deleteFocusSession(id);
-    await _loadStats();
-    if (!mounted) return;
-    _showToast('Session removed');
-  }
-
   void _showToast(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -341,9 +332,9 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     final mm = minutes.toString().padLeft(2, '0');
     final ss = seconds.toString().padLeft(2, '0');
     if (hours > 0) {
-      return '$hours:$mm:$ss';
+      return [hours.toString(), mm, ss].join(':');
     }
-    return '$mm:$ss';
+    return [mm, ss].join(':');
   }
 
   String _formatDurationShort(int totalSec) {
@@ -351,9 +342,9 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     final hours = safe ~/ 3600;
     final minutes = (safe % 3600) ~/ 60;
     final seconds = safe % 60;
-    if (hours > 0) return '${hours}h ${minutes}m';
-    if (minutes > 0) return '${minutes}m';
-    return '${seconds}s';
+    if (hours > 0) return hours.toString() + 'h ' + minutes.toString() + 'm';
+    if (minutes > 0) return minutes.toString() + 'm';
+    return seconds.toString() + 's';
   }
 
   @override
@@ -386,7 +377,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
             Text(
-              'Today: ${_formatDurationShort(_todayTotalSec)} studied',
+              'Today: ' + _formatDurationShort(_todayTotalSec) + ' studied',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -408,7 +399,6 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
                 children: [
-                  // Mode Switcher
                   SegmentedButton<String>(
                     segments: const [
                       ButtonSegment<String>(
@@ -430,8 +420,6 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                     },
                   ),
                   const SizedBox(height: 14),
-
-                  // Main Timer / Stopwatch Card
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -478,7 +466,9 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                                           : (_displayElapsed > 0
                                               ? 'Paused'
                                               : (_mode == 'timer'
-                                                  ? '${_targetSeconds ~/ 60} min target'
+                                                  ? (_targetSeconds ~/ 60)
+                                                          .toString() +
+                                                      ' min target'
                                                   : 'Ready to start')),
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
@@ -500,7 +490,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                               children: [
                                 ..._presetMinutes.map((m) {
                                   return ChoiceChip(
-                                    label: Text('${m}m'),
+                                    label: Text(m.toString() + 'm'),
                                     selected: _targetSeconds == m * 60,
                                     visualDensity: VisualDensity.compact,
                                     onSelected: (_) => _selectPreset(m),
@@ -556,8 +546,6 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   const SizedBox(height: 12),
-
-                  // Totals Strip: Today | 7 Days | All Time
                   Row(
                     children: [
                       Expanded(
@@ -583,8 +571,6 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                     ],
                   ),
                   const SizedBox(height: 12),
-
-                  // Lightweight Animated 7-Day Bar Chart
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -613,7 +599,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                                     mainAxisAlignment: MainAxisAlignment.end,
                                     children: [
                                       Text(
-                                        mins > 0 ? '${mins}m' : '',
+                                        mins > 0 ? mins.toString() + 'm' : '',
                                         style:
                                             theme.textTheme.labelSmall?.copyWith(
                                           fontSize: 10,
@@ -665,10 +651,8 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   const SizedBox(height: 12),
-
-                  // Today's Saved Sessions
                   Text(
-                    'Today\'s Sessions (${_todaySessions.length})',
+                    'Today\'s Sessions (' + _todaySessions.length.toString() + ')',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -705,13 +689,10 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                           subtitle: Text(
                             isTimer ? 'Timer Session' : 'Stopwatch Session',
                           ),
-                          trailing: IconButton(
-                            tooltip: 'Delete session',
-                            onPressed: () => _deleteSession(session),
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              size: 19,
-                            ),
+                          trailing: const Icon(
+                            Icons.check_circle_outline_rounded,
+                            color: Color(0xFF16A34A),
+                            size: 20,
                           ),
                         ),
                       );
@@ -756,3 +737,4 @@ class _FocusStatCard extends StatelessWidget {
     );
   }
 }
+// END OF FILE: focus_screen.dart
