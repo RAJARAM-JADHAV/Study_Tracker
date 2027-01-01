@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../screens/attendance_screen.dart';
+import '../screens/focus_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/profile_setup_screen.dart';
 import '../screens/syllabus_screen.dart';
+import '../screens/tasks_screen.dart';
 
 class BottomNavShell extends StatefulWidget {
   final String userName;
@@ -113,7 +115,7 @@ class _BottomNavShellState extends State<BottomNavShell> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Backup, restore & timetable import/export coming in Milestone 6.',
+                  'Backup, restore & Gemini timetable import coming in Milestone 6.',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -134,6 +136,11 @@ class _BottomNavShellState extends State<BottomNavShell> {
           greetingPrefix: widget.greetingPrefix,
           semester: widget.semester,
           onOpenSettings: _openSettingsSheet,
+          onOpenTab: (int tabIndex) {
+            setState(() {
+              _selectedIndex = tabIndex;
+            });
+          },
         );
       case 1:
         return AttendanceScreen(onOpenSettings: _openSettingsSheet);
@@ -143,20 +150,10 @@ class _BottomNavShellState extends State<BottomNavShell> {
           onOpenSettings: _openSettingsSheet,
         );
       case 3:
-        return _PlaceholderTab(
-          icon: Icons.task_alt_outlined,
-          title: 'Tasks & Assignments',
-          subtitle: 'Coming in Milestone 5',
-          onOpenSettings: _openSettingsSheet,
-        );
+        return TasksScreen(onOpenSettings: _openSettingsSheet);
       case 4:
       default:
-        return _PlaceholderTab(
-          icon: Icons.timer_outlined,
-          title: 'Focus Hours',
-          subtitle: 'Coming in Milestone 5',
-          onOpenSettings: _openSettingsSheet,
-        );
+        return FocusScreen(onOpenSettings: _openSettingsSheet);
     }
   }
 
@@ -204,59 +201,6 @@ class _BottomNavShellState extends State<BottomNavShell> {
             label: 'Focus',
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PlaceholderTab extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onOpenSettings;
-
-  const _PlaceholderTab({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onOpenSettings,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        actions: [
-          IconButton(
-            tooltip: 'Settings',
-            onPressed: onOpenSettings,
-            icon: const Icon(Icons.settings_outlined),
-          ),
-        ],
-      ),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: theme.colorScheme.primary),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
