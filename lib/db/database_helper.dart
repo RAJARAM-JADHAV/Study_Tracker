@@ -19,9 +19,121 @@ class DailyFocusTotal {
   });
 }
 
+class DatabaseStats {
+  final int activeLectures;
+  final int attendanceRecords;
+  final int monthlyReports;
+  final int syllabusTopics;
+  final int tasks;
+  final int focusSessions;
+
+  const DatabaseStats({
+    required this.activeLectures,
+    required this.attendanceRecords,
+    required this.monthlyReports,
+    required this.syllabusTopics,
+    required this.tasks,
+    required this.focusSessions,
+  });
+}
+
+class ExamSeedRow {
+  final String examName;
+  final String date; // 'YYYY-MM-DD'
+  final String subjectName;
+  final String startTime; // 'HH:mm'
+  final String endTime; // 'HH:mm'
+
+  const ExamSeedRow({
+    required this.examName,
+    required this.date,
+    required this.subjectName,
+    required this.startTime,
+    required this.endTime,
+  });
+}
+
+class ExamImportOutcome {
+  final int examDaysMarked;
+  final List<TaskItem> createdTasks;
+
+  const ExamImportOutcome({
+    required this.examDaysMarked,
+    required this.createdTasks,
+  });
+}
+
 class DatabaseHelper {
   DatabaseHelper._internal();
   static final DatabaseHelper instance = DatabaseHelper._internal();
+
+  static const Map<String, List<String>> _tableColumns = {
+    'timetable_slots': [
+      'id',
+      'day_of_week',
+      'subject_code',
+      'subject_name',
+      'start_time',
+      'end_time',
+      'is_extra',
+      'extra_date',
+      'is_active',
+    ],
+    'lecture_overrides': [
+      'slot_id',
+      'date',
+      'subject_code',
+      'subject_name',
+    ],
+    'attendance_records': [
+      'id',
+      'slot_id',
+      'date',
+      'status',
+      'subject_code',
+      'subject_name',
+      'start_time',
+      'end_time',
+    ],
+    'holidays': ['date'],
+    'day_statuses': ['date', 'status'],
+    'monthly_reports': [
+      'year_month',
+      'attended',
+      'total',
+      'holiday_days',
+      'exam_days',
+      'absent_days',
+      'subject_breakdown_json',
+      'updated_at',
+    ],
+    'syllabus_items': [
+      'id',
+      'semester',
+      'subject_code',
+      'subject_name',
+      'module_name',
+      'topic_title',
+      'is_completed',
+      'is_pyq',
+    ],
+    'tasks': [
+      'id',
+      'title',
+      'type',
+      'subject_code',
+      'date',
+      'start_time',
+      'end_time',
+      'status',
+    ],
+    'focus_sessions': [
+      'id',
+      'date',
+      'duration_seconds',
+      'mode',
+    ],
+  };
 
   static Database? _database;
 
@@ -1283,5 +1395,263 @@ class DatabaseHelper {
       );
     }
     return list;
+  }
+
+  // ---- Milestone 6: Stats, Full Backup/Restore, Timetable & Exam Import ----
+  Future<int> _countQuery(Database db, String sql) async {
+    final rows = await db.rawQuery(sql);
+    return Sqflite.firstIntValue(rows) ?? 0;
+  }
+
+  Future<DatabaseStats> getDatabaseStats() async {
+    final db = await database;
+    final activeLectures = await _countQuery(
+      db,
+      'SELECT COUNT(*) FROM timetable_slots WHERE is_extra = 0 AND is_active = 1',
+    );
+    final attendanceRecords = await _countQuery(
+      db,
+      'SELECT COUNT(*) FROM attendance_records',
+    );
+    final monthlyReports = await _countQuery(
+      db,
+      'SELECT COUNT(*) FROM monthly_reports',
+    );
+    final syllabusTopics = await _countQuery(
+      db,
+      'SELECT COUNT(*) FROM syllabus_items',
+    );
+    final tasks = await _countQuery(db, 'SELECT COUNT(*) FROM tasks');
+    final focusSessions = await _countQuery(
+      db,
+      'SELECT COUNT(*) FROM focus_sessions',
+    );
+
+    return DatabaseStats(
+      activeLectures: activeLectures,
+      attendanceRecords: attendanceRecords,
+      monthlyReports: monthlyReports,
+      syllabusTopics: syllabusTopics,
+      tasks: tasks,
+      focusSessions: focusSessions,
+    );
+  }
+
+  Future> exportFullDatabaseMap() async {
+    final db = await database;
+    final tables = <String, dynamic>{};
+    for (final tableName in _tableColumns.keys) {
+      final rows = await db.query(tableName);
+      tables[tableName] = rows;
+    }
+    return tables;
+  }
+
+  Future<void> restoreFullDatabaseMap(Map<String, dynamic> rawTables) async {
+    final sanitized = <String, List>>{};
+
+    for (final entry in _tableColumns.entries) {
+      final tableName = entry.key;
+      final allowedCols = entry.value.toSet();
+      final rawList = rawTables[tableName];
+      final cleanRows = >[];
+
+      if (rawList != null) {
+        if (rawList is! List) {
+          throw FormatException('Table "$tableName" is not a valid list.');
+        }
+        for (final item in rawList) {
+          if (item is! Map) continue;
+          final row = <String, Object?>{};
+          item.forEach((key, value) {
+            final col = key.toString();
+            if (allowedCols.contains(col)) {
+              row[col] = value;
+            }
+          });
+          if (row.isNotEmpty) {
+            cleanRows.add(row);
+          }
+        }
+      }
+      sanitized[tableName] = cleanRows;
+    }
+
+    final db = await database;
+    await db.transaction((txn) async {
+      for (final tableName in _tableColumns.keys) {
+        await txn.delete(tableName);
+      }
+      for (final entry in sanitized.entries) {
+        final tableName = entry.key;
+        for (final row in entry.value) {
+          await txn.insert(
+            tableName,
+            row,
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      }
+    });
+  }
+
+  Future<int> importWeeklyTimetable({
+    required List<TimetableSlot> slots,
+    required bool replaceExisting,
+  }) async {
+    if (slots.isEmpty) return 0;
+    final db = await database;
+    int added = 0;
+
+    await db.transaction((txn) async {
+      final existingKeys = <String>{};
+      if (replaceExisting) {
+        await txn.update(
+          'timetable_slots',
+          {'is_active': 0},
+          where: 'is_extra = 0 AND is_active = 1',
+        );
+      } else {
+        final currentRows = await txn.query(
+          'timetable_slots',
+          columns: ['day_of_week', 'subject_name', 'start_time', 'end_time'],
+          where: 'is_extra = 0 AND is_active = 1',
+        );
+        for (final row in currentRows) {
+          final key =
+              '${(row['day_of_week'] as String? ?? '').toLowerCase()}|${(row['subject_name'] as String? ?? '').trim().toLowerCase()}|${row['start_time']}|${row['end_time']}';
+          existingKeys.add(key);
+        }
+      }
+
+      for (final slot in slots) {
+        final key =
+            '${slot.dayOfWeek.toLowerCase()}|${slot.subjectName.trim().toLowerCase()}|${slot.startTime}|${slot.endTime}';
+        if (!replaceExisting && existingKeys.contains(key)) continue;
+
+        await txn.insert('timetable_slots', {
+          'day_of_week': slot.dayOfWeek,
+          'subject_code': '',
+          'subject_name': slot.subjectName.trim(),
+          'start_time': slot.startTime,
+          'end_time': slot.endTime,
+          'is_extra': 0,
+          'extra_date': null,
+          'is_active': 1,
+        });
+        existingKeys.add(key);
+        added++;
+      }
+    });
+
+    return added;
+  }
+
+  Future<int> countAttendanceOnDates(List<String> dates) async {
+    if (dates.isEmpty) return 0;
+    final db = await database;
+    final uniqueDates = dates.toSet().toList();
+    final placeholders = List.filled(uniqueDates.length, '?').join(',');
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) FROM attendance_records WHERE date IN ($placeholders)',
+      uniqueDates,
+    );
+    return Sqflite.firstIntValue(rows) ?? 0;
+  }
+
+  Future<ExamImportOutcome> importExamTimetable({
+    required List<ExamSeedRow> exams,
+  }) async {
+    if (exams.isEmpty) {
+      return const ExamImportOutcome(examDaysMarked: 0, createdTasks: []);
+    }
+
+    final db = await database;
+    final touchedMonths = <String>{};
+    final markedDates = <String>{};
+    final createdTasks = <TaskItem>[];
+
+    await db.transaction((txn) async {
+      final existingTaskRows = await txn.query(
+        'tasks',
+        columns: ['title', 'date'],
+      );
+      final existingTaskKeys = <String>{};
+      for (final row in existingTaskRows) {
+        final key =
+            '${(row['title'] as String? ?? '').trim().toLowerCase()}|${row['date']}';
+        existingTaskKeys.add(key);
+      }
+
+      for (final exam in exams) {
+        final date = exam.date;
+        if (!markedDates.contains(date)) {
+          await txn.insert(
+            'day_statuses',
+            {'date': date, 'status': 'exam'},
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+          await txn.delete('holidays', where: 'date = ?', whereArgs: [date]);
+          await txn.delete(
+            'attendance_records',
+            where: 'date = ?',
+            whereArgs: [date],
+          );
+          markedDates.add(date);
+          if (date.length >= 7) {
+            touchedMonths.add(date.substring(0, 7));
+          }
+        }
+
+        final examLabel = exam.examName.trim();
+        final title = examLabel.isEmpty
+            ? '${exam.subjectName.trim()} Exam'
+            : '$examLabel: ${exam.subjectName.trim()}';
+        final key = '${title.toLowerCase()}|$date';
+        if (existingTaskKeys.contains(key)) continue;
+
+        final id = await txn.insert('tasks', {
+          'title': title,
+          'type': 'task',
+          'subject_code': exam.subjectName.trim(),
+          'date': date,
+          'start_time': exam.startTime,
+          'end_time': exam.endTime,
+          'status': 'process',
+        });
+        existingTaskKeys.add(key);
+
+        createdTasks.add(
+          TaskItem(
+            id: id,
+            title: title,
+            type: 'task',
+            subjectCode: exam.subjectName.trim(),
+            date: date,
+            startTime: exam.startTime,
+            endTime: exam.endTime,
+            status: 'process',
+          ),
+        );
+      }
+    });
+
+    for (final ym in touchedMonths) {
+      await refreshMonthlyReport(ym);
+    }
+
+    return ExamImportOutcome(
+      examDaysMarked: markedDates.length,
+      createdTasks: createdTasks,
+    );
+  }
+
+  Future<void> clearAllData() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      for (final tableName in _tableColumns.keys) {
+        await txn.delete(tableName);
+      }
+    });
   }
 }
