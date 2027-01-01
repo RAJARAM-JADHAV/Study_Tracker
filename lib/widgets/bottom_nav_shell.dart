@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../screens/attendance_screen.dart';
 import '../screens/focus_screen.dart';
 import '../screens/home_screen.dart';
-import '../screens/profile_setup_screen.dart';
+import '../screens/settings_screen.dart';
 import '../screens/syllabus_screen.dart';
 import '../screens/tasks_screen.dart';
 
@@ -14,6 +14,13 @@ class BottomNavShell extends StatefulWidget {
   final bool isDarkMode;
   final VoidCallback onToggleTheme;
   final void Function(String name, String prefix, int semester) onProfileUpdated;
+  final void Function(
+    String name,
+    String prefix,
+    int semester,
+    bool isDarkMode,
+  ) onRestoreApplied;
+  final VoidCallback onAppReset;
 
   const BottomNavShell({
     super.key,
@@ -23,6 +30,8 @@ class BottomNavShell extends StatefulWidget {
     required this.isDarkMode,
     required this.onToggleTheme,
     required this.onProfileUpdated,
+    required this.onRestoreApplied,
+    required this.onAppReset,
   });
 
   @override
@@ -31,100 +40,32 @@ class BottomNavShell extends StatefulWidget {
 
 class _BottomNavShellState extends State<BottomNavShell> {
   int _selectedIndex = 0;
+  int _refreshEpoch = 0;
 
-  String get _displayGreeting {
-    final name = widget.userName.trim().isEmpty
-        ? 'Student'
-        : widget.userName.trim();
-    final prefix = widget.greetingPrefix.trim();
-    return prefix.isEmpty ? name : '$prefix $name';
+  void _bumpRefresh() {
+    setState(() {
+      _refreshEpoch++;
+    });
   }
 
-  void _openEditProfile() {
+  void _openSettingsScreen() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (BuildContext routeContext) => ProfileSetupScreen(
-          isEditMode: true,
-          initialName: widget.userName,
-          initialPrefix: widget.greetingPrefix,
-          initialSemester: widget.semester,
-          onSaved: (String name, String prefix, int semester) {
-            widget.onProfileUpdated(name, prefix, semester);
-            if (routeContext.mounted && Navigator.of(routeContext).canPop()) {
-              Navigator.of(routeContext).pop();
-            }
+        builder: (_) => SettingsScreen(
+          userName: widget.userName,
+          greetingPrefix: widget.greetingPrefix,
+          semester: widget.semester,
+          isDarkMode: widget.isDarkMode,
+          onToggleTheme: widget.onToggleTheme,
+          onProfileUpdated: widget.onProfileUpdated,
+          onDataChanged: _bumpRefresh,
+          onRestoreApplied: (name, prefix, semester, isDarkMode) {
+            widget.onRestoreApplied(name, prefix, semester, isDarkMode);
+            _bumpRefresh();
           },
+          onAppReset: widget.onAppReset,
         ),
       ),
-    );
-  }
-
-  void _openSettingsSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (BuildContext sheetContext) {
-        final theme = Theme.of(sheetContext);
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Settings',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '$_displayGreeting • Semester ${widget.semester}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.person_outline_rounded),
-                  title: const Text('Edit Name, Title & Semester'),
-                  subtitle: const Text('Change Mr / Mrs / Ms / None or sem'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _openEditProfile();
-                  },
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    widget.isDarkMode
-                        ? Icons.dark_mode_outlined
-                        : Icons.light_mode_outlined,
-                  ),
-                  title: Text(
-                    widget.isDarkMode
-                        ? 'Switch to Light Theme'
-                        : 'Switch to Dark Theme',
-                  ),
-                  onTap: () {
-                    widget.onToggleTheme();
-                    Navigator.pop(sheetContext);
-                  },
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Backup, restore & Gemini timetable import coming in Milestone 6.',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -135,7 +76,7 @@ class _BottomNavShellState extends State<BottomNavShell> {
           userName: widget.userName,
           greetingPrefix: widget.greetingPrefix,
           semester: widget.semester,
-          onOpenSettings: _openSettingsSheet,
+          onOpenSettings: _openSettingsScreen,
           onOpenTab: (int tabIndex) {
             setState(() {
               _selectedIndex = tabIndex;
@@ -143,17 +84,17 @@ class _BottomNavShellState extends State<BottomNavShell> {
           },
         );
       case 1:
-        return AttendanceScreen(onOpenSettings: _openSettingsSheet);
+        return AttendanceScreen(onOpenSettings: _openSettingsScreen);
       case 2:
         return SyllabusScreen(
           initialSemester: widget.semester,
-          onOpenSettings: _openSettingsSheet,
+          onOpenSettings: _openSettingsScreen,
         );
       case 3:
-        return TasksScreen(onOpenSettings: _openSettingsSheet);
+        return TasksScreen(onOpenSettings: _openSettingsScreen);
       case 4:
       default:
-        return FocusScreen(onOpenSettings: _openSettingsSheet);
+        return FocusScreen(onOpenSettings: _openSettingsScreen);
     }
   }
 
@@ -163,7 +104,7 @@ class _BottomNavShellState extends State<BottomNavShell> {
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 250),
         child: KeyedSubtree(
-          key: ValueKey<int>(_selectedIndex),
+          key: ValueKey<String>('${_selectedIndex}_$_refreshEpoch'),
           child: _buildTab(_selectedIndex),
         ),
       ),
