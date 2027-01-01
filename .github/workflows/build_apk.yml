@@ -135,6 +135,53 @@ jobs:
             find . -maxdepth 3 -not -path '*/.git*' -not -path '*/build*' -not -path '*/android*'
           fi
 
+      - name: Use Google mirror for Maven Central
+        run: |
+          GRADLE_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$GRADLE_DIR/init.d"
+          cat <<'EOF' > "$GRADLE_DIR/init.d/maven_central_mirror.gradle"
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
+
+          def rewriteCentral = { repos ->
+              repos.withType(MavenArtifactRepository).configureEach { repo ->
+                  def u = repo.url.toString()
+                  if (u.startsWith("https://repo.maven.apache.org/maven2") ||
+                      u.startsWith("https://repo1.maven.org/maven2")) {
+                      repo.setUrl(mirrorUrl)
+                  }
+              }
+          }
+
+          gradle.beforeSettings { settings ->
+              rewriteCentral(settings.buildscript.repositories)
+              rewriteCentral(settings.pluginManagement.repositories)
+          }
+
+          gradle.settingsEvaluated { settings ->
+              rewriteCentral(settings.dependencyResolutionManagement.repositories)
+              def pmRepos = settings.pluginManagement.repositories
+              if (pmRepos.findByName("GoogleMavenCentralMirror") == null) {
+                  def mirror = pmRepos.maven {
+                      name = "GoogleMavenCentralMirror"
+                      url = mirrorUrl
+                  }
+                  pmRepos.remove(mirror)
+                  pmRepos.addFirst(mirror)
+              }
+          }
+
+          gradle.beforeProject { project ->
+              rewriteCentral(project.buildscript.repositories)
+          }
+
+          gradle.afterProject { project ->
+              rewriteCentral(project.repositories)
+          }
+          EOF
+          echo "Installed Maven Central mirror init script at $GRADLE_DIR/init.d/maven_central_mirror.gradle"
+
       - name: Fix Kotlin version mismatch
         run: |
           if [ -f "android/settings.gradle" ]; then
