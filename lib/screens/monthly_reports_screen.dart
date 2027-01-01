@@ -98,14 +98,14 @@ class _MonthlyReportsScreenState extends State<MonthlyReportsScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  // Lightweight storage info chip
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer.withOpacity(0.45),
+                      color:
+                          theme.colorScheme.primaryContainer.withOpacity(0.45),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(
@@ -311,7 +311,7 @@ class _MonthlyReportsScreenState extends State<MonthlyReportsScreen> {
                                                         children: [
                                                           Expanded(
                                                             child: Text(
-                                                              '${sub.subjectName} (${sub.subjectCode})',
+                                                              sub.subjectName,
                                                               maxLines: 1,
                                                               overflow:
                                                                   TextOverflow
