@@ -9,6 +9,7 @@ import 'notification_service.dart';
 typedef RawMap = Map<dynamic, dynamic>;
 typedef StringList = List<String>;
 typedef StringSet = Set<String>;
+typedef IntList = List<int>;
 typedef StringIntMap = Map<String, int>;
 typedef WeeklyEntryList = List<WeeklyImportEntry>;
 typedef ExamList = List<ExamSeedRow>;
@@ -36,6 +37,7 @@ class WeeklyImportEntry {
   final String endTime;
   String sessionType; // 'lecture' | 'practical' | 'tutorial'
   final String batch;
+  int splitSize; // 1 = whole class, 2/3/4 = parallel split slot
 
   WeeklyImportEntry({
     required this.dayOfWeek,
@@ -44,12 +46,25 @@ class WeeklyImportEntry {
     required this.endTime,
     required this.sessionType,
     required this.batch,
+    this.splitSize = 1,
   });
 
   String get formattedSubjectName {
     final clean = subjectName.trim();
-    if (sessionType == 'practical') return clean + ' (Prac)';
-    if (sessionType == 'tutorial') return clean + ' (Tut)';
+    if (sessionType == 'practical') {
+      final hasWord = RegExp(
+        r'\b(prac|practical|lab|laboratory|workshop|studio|clinical|clinic|ward|posting)\b',
+        caseSensitive: false,
+      ).hasMatch(clean);
+      return hasWord ? clean : clean + ' (Prac)';
+    }
+    if (sessionType == 'tutorial') {
+      final hasWord = RegExp(
+        r'\b(tut|tutorial|recitation)\b',
+        caseSensitive: false,
+      ).hasMatch(clean);
+      return hasWord ? clean : clean + ' (Tut)';
+    }
     return clean;
   }
 
@@ -83,7 +98,8 @@ class ImportGroupOption {
     this.examRows = const [],
   });
 
-  int get count => weeklyEntries.isNotEmpty ? weeklyEntries.length : examRows.length;
+  int get count =>
+      weeklyEntries.isNotEmpty ? weeklyEntries.length : examRows.length;
 }
 
 class ParsedBackupData {
@@ -165,7 +181,7 @@ class ImportExportService {
     '', '-', '--', '---', '–', '—', 'n/a', 'na', 'none', 'null', 'nil',
     'free', 'free period', 'no class', 'no lecture', 'no exam', 'holiday',
     'break', 'tea break', 'lunch break', 'short break', 'long break',
-    'recess', 'lunch', 'tea',
+    'recess', 'lunch', 'tea', 'passing', 'buffer',
   };
 
   static const StringIntMap _monthMap = {
@@ -176,45 +192,48 @@ class ImportExportService {
   };
 
   static const String _detailsPlaceholder =
-      'My details: [Fill Branch / Division / Roll No. / Batch]';
+      'My details: [Optional - fill Program/Branch, Section/Division, Roll/ID, Group/Batch, or Electives]';
 
   static const String universalGeminiPrompt = '''
-Read the attached college timetable image and return ONLY valid JSON (no extra text, no nested grouping objects).
-My details: [Fill Branch / Division / Roll No. / Batch]
+Read the attached college or university timetable image/PDF and return ONLY valid JSON (no extra commentary, no nested wrapper objects).
+My details: [Optional - fill Program/Branch, Section/Division, Roll/ID, Group/Batch, or Electives]
 
-First decide which type of image this is:
-1) If it lists weekdays (Mon-Sun) for regular classes, use "type": "weekly_timetable".
-   - Put ALL items inside ONE flat "lectures" array at the top level (do NOT group by day or batch).
-   - Expand short subject codes/abbreviations (like AM-I, AP, AC, BEEE, CP, PCE, WS, UHV) using the legend/table if present.
-   - Skip Tea Break, Lunch Break, Recess, and blank/"--" cells.
-   - Merge back-to-back identical lab periods into one start_time and end_time.
-   - Positional slash-split cells: when subjects like "BEEE/EM/CP" sit above batches like "D3/D1/D2", match them by position (1st subject = 1st batch, 2nd = 2nd, 3rd = 3rd).
-   - Read any roll-number batch legend (some colleges use different batch splits for different subjects, e.g., D1/D2/D3 for core labs vs D1/D2 for Workshop/PCE). If my Roll No. or Batch is given above, keep ONLY my own sessions. If NOT given, output separate objects with their own "batch" field (like "D1", "D2", "D3").
-   - IMPORTANT: Infer "session_type" accurately for every entry even if the sheet never prints the word "Practical":
-     * "practical": explicit Lab/PR/P/Workshop/WS/Studio/Clinic/Drawing Hall tag, OR lab room code, OR a batch-split cell lasting 1.5-3 hours, OR a batch-split science/coding/engineering/workshop slot.
-     * "tutorial": explicit Tut/T/Recitation tag, OR a 1-hour batch-split Maths/theory/problem-solving slot.
-     * "lecture": regular whole-class period with no batch split and no lab tag (even if two theory periods sit back-to-back).
-   - Keep "subject_name" clean (do NOT append "(Batch D1)", "(Practical)", "(Lab)", or subject codes to subject_name). Put the batch code ONLY in "batch" ("" for whole-class lectures).
-   - Use 24-hour "HH:mm" time.
+First detect the schedule type:
+1) REGULAR CLASS SCHEDULE (weekdays like Mon-Sun, MWF, TTh, or slot/cycle grids):
+   Use "type": "weekly_timetable" with ONE flat top-level "lectures" array (do NOT group by day, batch, or slot).
+   - Resolve legends: expand course abbreviations/codes using any table or legend on the sheet. For slot/cycle systems (e.g., A1/B2/TA1/PB3), map each slot to its actual course if listed.
+   - Expand multi-day labels (e.g., MWF, TTh, Mon/Wed/Fri) into separate objects, one per weekday.
+   - Skip breaks (tea, lunch, recess), blank/"--" cells, and passing intervals.
+   - Merge consecutive identical lab/practical/workshop blocks into one start_time and end_time.
+   - MIXED 2-PART / 3-PART / 4-PART SPLITS: check EVERY cell independently! Some practicals divide the class into 3 groups (e.g., G1/G2/G3) while other practicals/workshops divide the same class into 2 groups (e.g., G1/G2) using DIFFERENT roll/ID ranges. One student can be G2 in a 3-part lab and G1 in a 2-part lab!
+     * Match slash-separated courses to slash-separated groups by position (1st course = 1st group, 2nd = 2nd, 3rd = 3rd).
+     * If my Roll/ID number is given above, check EACH separate batch legend independently to pick my right group for 2-part vs 3-part cells.
+     * If my Roll/ID is NOT given (or uncertain), emit separate objects for each group with its own "batch" field so the app lets me choose separately for 2-part vs 3-part splits.
+   - Classify "session_type" accurately even if the sheet never writes "Practical":
+     * "practical": lab/PR/P/workshop/studio/clinic/ward/posting/practicum/fieldwork tag, OR lab/studio room code, OR a group-split block lasting 1.5-3+ hours, OR a group-split lab/coding/science/applied course.
+     * "tutorial": tutorial/tut/T/recitation/problem-solving tag, OR a 1-hour group-split theory/math/discussion session.
+     * "lecture": regular whole-class theory period with no group split.
+   - Keep "subject_name" clean (do NOT append group codes, "(Lab)", or course codes). Put group/batch ONLY in "batch" ("" for whole-class).
+   - Use full English weekday ("Monday".."Sunday") and 24-hour "HH:mm" times.
    Format:
    {
      "type": "weekly_timetable",
      "lectures": [
-       {"day": "Friday", "subject_name": "Engineering Mechanics", "start_time": "09:00", "end_time": "11:00", "session_type": "practical", "batch": "D1"},
-       {"day": "Friday", "subject_name": "Applied Physics", "start_time": "11:15", "end_time": "12:15", "session_type": "lecture", "batch": ""}
+       {"day": "Monday", "subject_name": "Physics", "start_time": "09:00", "end_time": "10:00", "session_type": "lecture", "batch": ""},
+       {"day": "Monday", "subject_name": "Chemistry", "start_time": "10:15", "end_time": "12:15", "session_type": "practical", "batch": "G1"}
      ]
    }
 
-2) If it lists specific calendar dates for tests/exams, use "type": "exam_timetable".
-   - Put ALL exams (MSE-I, MSE-II, UT, ESE, etc.) inside ONE flat "exams" array at the top level (do NOT group by exam name or branch).
-   - Keep ONLY my Branch/Department column if specified. Skip empty or "--" cells.
-   - If a cell prints its own time in brackets, use that cell's time instead of the row time and remove the time from subject_name.
+2) DATED EXAM SCHEDULE (calendar dates for mid-terms, finals, unit tests, quizzes, practical exams):
+   Use "type": "exam_timetable" with ONE flat top-level "exams" array (do NOT group by exam round or program).
+   - Keep ONLY my program/branch column if specified. Skip blank/"--" cells.
+   - If a cell prints its own time (e.g., in brackets), use that time instead of the row time and strip the time from subject_name.
    - Use "YYYY-MM-DD" for date and 24-hour "HH:mm" for times.
    Format:
    {
      "type": "exam_timetable",
      "exams": [
-       {"exam_name": "MSE-I", "date": "2027-01-25", "subject_name": "Database Management Systems", "start_time": "10:15", "end_time": "11:00"}
+       {"exam_name": "Mid-Term 1", "date": "2027-02-10", "subject_name": "Data Structures", "start_time": "10:00", "end_time": "11:30"}
      ]
    }
 ''';
@@ -224,20 +243,112 @@ First decide which type of image this is:
     String division = '',
     String rollNo = '',
     String batch = '',
-    String extraBatch = '',
+    String notes = '',
   }) {
     final StringList details = [];
-    if (branch.trim().isNotEmpty) details.add('Branch = ' + branch.trim());
-    if (division.trim().isNotEmpty) details.add('Division = ' + division.trim());
-    if (rollNo.trim().isNotEmpty) details.add('Roll No. = ' + rollNo.trim());
-    if (batch.trim().isNotEmpty) details.add('Practical Batch = ' + batch.trim());
-    if (extraBatch.trim().isNotEmpty) {
-      details.add('Other Batch (PCE/WS/Tutorial) = ' + extraBatch.trim());
+    if (branch.trim().isNotEmpty) {
+      details.add('Program/Branch = ' + branch.trim());
+    }
+    if (division.trim().isNotEmpty) {
+      details.add('Section/Division = ' + division.trim());
+    }
+    if (rollNo.trim().isNotEmpty) {
+      details.add('Roll/ID = ' + rollNo.trim());
+    }
+    if (batch.trim().isNotEmpty) {
+      details.add('Group/Batch = ' + batch.trim());
+    }
+    if (notes.trim().isNotEmpty) {
+      details.add('Electives/Notes = ' + notes.trim());
     }
     final line = details.isEmpty
-        ? 'My details: [Not specified - keep each batch in its own "batch" field and identify lecture vs practical vs tutorial]'
+        ? 'My details: [Not specified - keep separate "batch" tags where cells split into 2, 3, or more groups, and label lecture vs practical vs tutorial]'
         : 'My details: ' + details.join(', ');
     return universalGeminiPrompt.replaceFirst(_detailsPlaceholder, line);
+  }
+
+  static String buildShareableTimetableMessage(String jsonText) {
+    return [
+      'Study Tracker Timetable (Ready to Import)',
+      'How to use: Open Study Tracker -> Settings -> Import Timetable / Exam JSON -> Paste this entire message.',
+      '',
+      jsonText,
+    ].join('\n');
+  }
+
+  static void annotateSplitSizes(WeeklyEntryList entries) {
+    final n = entries.length;
+    for (final e in entries) {
+      e.splitSize = 1;
+    }
+    final List<bool> visited = List<bool>.filled(n, false);
+    for (int i = 0; i < n; i++) {
+      if (visited[i]) continue;
+      final IntList cluster = [];
+      final IntList queue = [i];
+      visited[i] = true;
+      while (queue.isNotEmpty) {
+        final cur = queue.removeLast();
+        cluster.add(cur);
+        final ce = entries[cur];
+        final cStart = _toMinutes(ce.startTime);
+        final cEnd = _toMinutes(ce.endTime);
+        for (int j = 0; j < n; j++) {
+          if (visited[j]) continue;
+          final oe = entries[j];
+          if (oe.dayOfWeek != ce.dayOfWeek) continue;
+          final oStart = _toMinutes(oe.startTime);
+          final oEnd = _toMinutes(oe.endTime);
+          if (cStart < oEnd && oStart < cEnd) {
+            visited[j] = true;
+            queue.add(j);
+          }
+        }
+      }
+      if (cluster.length >= 2) {
+        final StringSet batches = {};
+        for (final idx in cluster) {
+          final b = entries[idx].batch;
+          if (b.isNotEmpty) batches.add(b);
+        }
+        final size = batches.length >= 2 ? batches.length : cluster.length;
+        for (final idx in cluster) {
+          entries[idx].splitSize = size;
+        }
+      }
+    }
+  }
+
+  static int countOverlappingSlots(WeeklyEntryList entries) {
+    final n = entries.length;
+    final List<bool> visited = List<bool>.filled(n, false);
+    var overlapCount = 0;
+    for (int i = 0; i < n; i++) {
+      if (visited[i]) continue;
+      var members = 0;
+      final IntList queue = [i];
+      visited[i] = true;
+      while (queue.isNotEmpty) {
+        final cur = queue.removeLast();
+        members++;
+        final ce = entries[cur];
+        final cStart = _toMinutes(ce.startTime);
+        final cEnd = _toMinutes(ce.endTime);
+        for (int j = 0; j < n; j++) {
+          if (visited[j]) continue;
+          final oe = entries[j];
+          if (oe.dayOfWeek != ce.dayOfWeek) continue;
+          final oStart = _toMinutes(oe.startTime);
+          final oEnd = _toMinutes(oe.endTime);
+          if (cStart < oEnd && oStart < cEnd) {
+            visited[j] = true;
+            queue.add(j);
+          }
+        }
+      }
+      if (members >= 2) overlapCount++;
+    }
+    return overlapCount;
   }
 
   static String _sanitizeRawJson(String raw) {
@@ -268,7 +379,9 @@ First decide which type of image this is:
       start = firstBracket;
       end = text.lastIndexOf(']');
     }
-    return (start != -1 && end > start) ? text.substring(start, end + 1).trim() : text;
+    return (start != -1 && end > start)
+        ? text.substring(start, end + 1).trim()
+        : text;
   }
 
   static dynamic _safeJsonDecode(String raw) {
@@ -292,13 +405,59 @@ First decide which type of image this is:
   static String? _normalizeDay(String raw) {
     final c = raw.trim().toLowerCase().replaceAll('.', '');
     if (RegExp(r'^(monday|mon)$').hasMatch(c)) return 'Monday';
-    if (RegExp(r'^(tuesday|tues|tue)$').hasMatch(c)) return 'Tuesday';
+    if (RegExp(r'^(tuesday|tues|tue|tu)$').hasMatch(c)) return 'Tuesday';
     if (RegExp(r'^(wednesday|wed)$').hasMatch(c)) return 'Wednesday';
-    if (RegExp(r'^(thursday|thurs|thur|thu)$').hasMatch(c)) return 'Thursday';
+    if (RegExp(r'^(thursday|thurs|thur|thu|th)$').hasMatch(c)) return 'Thursday';
     if (RegExp(r'^(friday|fri)$').hasMatch(c)) return 'Friday';
-    if (RegExp(r'^(saturday|sat)$').hasMatch(c)) return 'Saturday';
-    if (RegExp(r'^(sunday|sun)$').hasMatch(c)) return 'Sunday';
+    if (RegExp(r'^(saturday|sat|sa)$').hasMatch(c)) return 'Saturday';
+    if (RegExp(r'^(sunday|sun|su)$').hasMatch(c)) return 'Sunday';
     return null;
+  }
+
+  static StringList _expandDays(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return const [];
+
+    final single = _normalizeDay(trimmed);
+    if (single != null) return [single];
+
+    final compact = trimmed.toLowerCase().replaceAll(RegExp(r'[\s.]+'), '');
+    if (compact == 'mwf') return const ['Monday', 'Wednesday', 'Friday'];
+    if (compact == 'mw') return const ['Monday', 'Wednesday'];
+    if (compact == 'wf') return const ['Wednesday', 'Friday'];
+    if (compact == 'tth' || compact == 'tuth' || compact == 'tr') {
+      return const ['Tuesday', 'Thursday'];
+    }
+    if (compact == 'mtwrf' || compact == 'mtwthf' || compact == 'mtwtf') {
+      return const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+    }
+
+    final rangeMatch = RegExp(
+      r'^([a-z.]+)\s*(?:-|–|—|to|thru|through)\s*([a-z.]+)$',
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    if (rangeMatch != null) {
+      final startDay = _normalizeDay(rangeMatch.group(1) ?? '');
+      final endDay = _normalizeDay(rangeMatch.group(2) ?? '');
+      if (startDay != null && endDay != null) {
+        final sIdx = _weekDays.indexOf(startDay);
+        final eIdx = _weekDays.indexOf(endDay);
+        if (sIdx != -1 && eIdx != -1 && eIdx >= sIdx) {
+          return _weekDays.sublist(sIdx, eIdx + 1);
+        }
+      }
+    }
+
+    if (RegExp(r'[/,&|]').hasMatch(trimmed)) {
+      final StringList result = [];
+      for (final token in trimmed.split(RegExp(r'\s*[/,&|]\s*'))) {
+        final d = _normalizeDay(token);
+        if (d != null && !result.contains(d)) result.add(d);
+      }
+      if (result.isNotEmpty) return result;
+    }
+
+    return const [];
   }
 
   static String? _makeIsoDate(int year, int month, int day) {
@@ -331,14 +490,16 @@ First decide which type of image this is:
       if (y != null && m != null && d != null) return _makeIsoDate(y, m, d);
     }
     final lower = c.toLowerCase().replaceAll(',', ' ');
-    final dMonY = RegExp(r'(\d{1,2})[\s-]+([a-z]{3,9})[\s-]+(\d{2,4})').firstMatch(lower);
+    final dMonY =
+        RegExp(r'(\d{1,2})[\s-]+([a-z]{3,9})[\s-]+(\d{2,4})').firstMatch(lower);
     if (dMonY != null) {
       final d = int.tryParse(dMonY.group(1) ?? '');
       final m = _monthMap[dMonY.group(2) ?? ''];
       final y = int.tryParse(dMonY.group(3) ?? '');
       if (y != null && m != null && d != null) return _makeIsoDate(y, m, d);
     }
-    final monDY = RegExp(r'([a-z]{3,9})[\s-]+(\d{1,2})[\s-]+(\d{2,4})').firstMatch(lower);
+    final monDY =
+        RegExp(r'([a-z]{3,9})[\s-]+(\d{1,2})[\s-]+(\d{2,4})').firstMatch(lower);
     if (monDY != null) {
       final m = _monthMap[monDY.group(1) ?? ''];
       final d = int.tryParse(monDY.group(2) ?? '');
@@ -410,7 +571,8 @@ First decide which type of image this is:
   }
 
   static _TimePair? _parseTimeRange(String raw) {
-    final c = _cleanTimeText(raw).replaceAll(RegExp(r'\b(to|till|until)\b'), ' - ');
+    final c =
+        _cleanTimeText(raw).replaceAll(RegExp(r'\b(to|till|until)\b'), ' - ');
     if (c.isEmpty) return null;
     final pieces = c.split(RegExp(r'\s*[-–—]\s*'));
     if (pieces.length >= 2) {
@@ -421,8 +583,13 @@ First decide which type of image this is:
       var sMin = _rawHourMinute(st);
       var eMin = _rawHourMinute(et);
       if (sMin == null) return null;
-      if (eMin == null) return _TimePair(_formatMinutes(sMin), _formatMinutes(sMin + 60));
-      if (sSuf == null && eSuf == 'pm' && (sMin ~/ 60) < 12 && (sMin + 720) < eMin) {
+      if (eMin == null) {
+        return _TimePair(_formatMinutes(sMin), _formatMinutes(sMin + 60));
+      }
+      if (sSuf == null &&
+          eSuf == 'pm' &&
+          (sMin ~/ 60) < 12 &&
+          (sMin + 720) < eMin) {
         sMin += 720;
       }
       if (eMin <= sMin && eSuf == null) {
@@ -433,13 +600,33 @@ First decide which type of image this is:
       return _TimePair(_formatMinutes(sMin), _formatMinutes(eMin));
     }
     final single = _rawHourMinute(c);
-    return single == null ? null : _TimePair(_formatMinutes(single), _formatMinutes(single + 60));
+    return single == null
+        ? null
+        : _TimePair(_formatMinutes(single), _formatMinutes(single + 60));
   }
 
   static _TimePair? _extractTimePair(RawMap map, String contextTimeRange) {
-    final startRaw = (map['start_time'] ?? map['start'] ?? map['from'] ?? map['begin'] ?? '').toString().trim();
-    final endRaw = (map['end_time'] ?? map['end'] ?? map['to'] ?? map['finish'] ?? '').toString().trim();
-    final combinedRaw = (map['time'] ?? map['time_slot'] ?? map['slot'] ?? map['timing'] ?? contextTimeRange).toString().trim();
+    final startRaw = (map['start_time'] ??
+            map['start'] ??
+            map['from'] ??
+            map['begin'] ??
+            '')
+        .toString()
+        .trim();
+    final endRaw = (map['end_time'] ??
+            map['end'] ??
+            map['to'] ??
+            map['finish'] ??
+            '')
+        .toString()
+        .trim();
+    final combinedRaw = (map['time'] ??
+            map['time_slot'] ??
+            map['slot'] ??
+            map['timing'] ??
+            contextTimeRange)
+        .toString()
+        .trim();
     if (startRaw.isNotEmpty) {
       if (endRaw.isNotEmpty) {
         final sn = _normalizeTime(startRaw);
@@ -458,12 +645,22 @@ First decide which type of image this is:
   static bool _isValidSubjectName(String raw) {
     final c = raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
     if (_skipSubjectValues.contains(c)) return false;
-    return !(c.contains('tea break') || c.contains('lunch break') || c.contains('short break') || c == 'recess');
+    return !(c.contains('tea break') ||
+        c.contains('lunch break') ||
+        c.contains('short break') ||
+        c == 'recess');
   }
 
   static String _readSubjectName(RawMap map) {
-    return (map['subject_name'] ?? map['subject'] ?? map['course_name'] ??
-            map['course'] ?? map['paper_name'] ?? map['paper'] ?? map['title'] ?? map['name'] ?? '')
+    return (map['subject_name'] ??
+            map['subject'] ??
+            map['course_name'] ??
+            map['course'] ??
+            map['paper_name'] ??
+            map['paper'] ??
+            map['title'] ??
+            map['name'] ??
+            '')
         .toString()
         .trim();
   }
@@ -471,10 +668,18 @@ First decide which type of image this is:
   static String _normalizeBatch(String raw) {
     var b = raw.trim().toUpperCase();
     if (b.isEmpty) return '';
-    if (b == 'ALL' || b == 'NONE' || b == 'N/A' || b == 'NA' || b == '-' || b == '--') {
+    if (b == 'ALL' ||
+        b == 'NONE' ||
+        b == 'N/A' ||
+        b == 'NA' ||
+        b == '-' ||
+        b == '--') {
       return '';
     }
-    b = b.replaceFirst(RegExp(r'^(BATCH|GRP|GROUP|SEC|SECTION)\s*[:#-]?\s*'), '');
+    b = b.replaceFirst(
+      RegExp(r'^(BATCH|GRP|GROUP|SEC|SECTION|TEAM)\s*[:#-]?\s*'),
+      '',
+    );
     return b.trim();
   }
 
@@ -486,27 +691,37 @@ First decide which type of image this is:
         c == 'study_tracker_backup') {
       return '';
     }
-    if (RegExp(r'^(practical|prac|pr|p|lab|laboratory|workshop|ws|studio|clinic|ward)$').hasMatch(c) ||
-        c.contains('pract') || c.contains('lab')) {
+    if (RegExp(
+          r'^(practical|prac|pr|p|lab|laboratory|workshop|ws|studio|clinic|clinical|ward|posting|practicum)$',
+        ).hasMatch(c) ||
+        c.contains('pract') ||
+        c.contains('lab') ||
+        c.contains('clinic') ||
+        c.contains('studio')) {
       return 'practical';
     }
-    if (RegExp(r'^(tutorial|tut|tu|t|recitation)$').hasMatch(c) || c.contains('tut')) {
+    if (RegExp(r'^(tutorial|tut|tu|t|recitation)$').hasMatch(c) ||
+        c.contains('tut') ||
+        c.contains('recit')) {
       return 'tutorial';
     }
-    if (RegExp(r'^(lecture|lec|l|theory|th|class)$').hasMatch(c) || c.contains('lect')) {
+    if (RegExp(r'^(lecture|lec|l|theory|th|class|seminar)$').hasMatch(c) ||
+        c.contains('lect')) {
       return 'lecture';
     }
     return '';
   }
 
-  static _CleanedSubjectInfo _cleanSubjectAndBatch(String rawSubject, String explicitBatch) {
+  static _CleanedSubjectInfo _cleanSubjectAndBatch(
+    String rawSubject,
+    String explicitBatch,
+  ) {
     var name = rawSubject.trim();
     var batch = _normalizeBatch(explicitBatch);
     var typeHint = '';
 
-    // 1. Extract explicit "(Batch D1)" / "[Grp A2]"
     final kwParen = RegExp(
-      r'\s*[\(\[]\s*(?:batch|grp|group|sec|section)\s*[:#-]?\s*([A-Za-z0-9]{1,5})\s*[\)\]]',
+      r'\s*[\(\[]\s*(?:batch|grp|group|sec|section|team)\s*[:#-]?\s*([A-Za-z0-9]{1,5})\s*[\)\]]',
       caseSensitive: false,
     );
     final m1 = kwParen.firstMatch(name);
@@ -515,9 +730,8 @@ First decide which type of image this is:
       name = name.replaceFirst(m1.group(0) ?? '', '').trim();
     }
 
-    // 2. Extract trailing "- Batch D1" / "Batch D2"
     final kwTrail = RegExp(
-      r'\s*(?:[-–—]\s*)?\b(?:batch|grp|group)\s*[:#-]?\s*([A-Za-z0-9]{1,5})\s*$',
+      r'\s*(?:[-–—]\s*)?\b(?:batch|grp|group|team)\s*[:#-]?\s*([A-Za-z0-9]{1,5})\s*$',
       caseSensitive: false,
     );
     final m2 = kwTrail.firstMatch(name);
@@ -526,7 +740,6 @@ First decide which type of image this is:
       name = name.substring(0, m2.start).trim();
     }
 
-    // 3. Extract trailing "(D1)" / "[A2]" short batch codes (only letters + digits, leaves "(MDM)" intact)
     final shortCode = RegExp(r'\s*[\(\[]\s*([A-Za-z]{1,2}\d{1,2})\s*[\)\]]\s*$');
     final m3 = shortCode.firstMatch(name);
     if (m3 != null && m3.start > 0) {
@@ -534,10 +747,18 @@ First decide which type of image this is:
       name = name.substring(0, m3.start).trim();
     }
 
-    // 4. Extract parenthetical session tags like "(Lab)", "(Practical)", "(PR)", "(P)", "(Tut)", "(T)", "(L)"
-    final pracParen = RegExp(r'\s*[\(\[]\s*(?:lab|laboratory|practical|prac|pr|p)\s*[\)\]]\s*$', caseSensitive: false);
-    final tutParen = RegExp(r'\s*[\(\[]\s*(?:tutorial|tut|tu|t)\s*[\)\]]\s*$', caseSensitive: false);
-    final lecParen = RegExp(r'\s*[\(\[]\s*(?:lecture|lec|theory|th|l)\s*[\)\]]\s*$', caseSensitive: false);
+    final pracParen = RegExp(
+      r'\s*[\(\[]\s*(?:lab|laboratory|practical|prac|pr|p|studio|clinic|practicum)\s*[\)\]]\s*$',
+      caseSensitive: false,
+    );
+    final tutParen = RegExp(
+      r'\s*[\(\[]\s*(?:tutorial|tut|tu|t|recitation)\s*[\)\]]\s*$',
+      caseSensitive: false,
+    );
+    final lecParen = RegExp(
+      r'\s*[\(\[]\s*(?:lecture|lec|theory|th|l)\s*[\)\]]\s*$',
+      caseSensitive: false,
+    );
     if (pracParen.hasMatch(name)) {
       typeHint = 'practical';
       name = name.replaceFirst(pracParen, '').trim();
@@ -549,9 +770,14 @@ First decide which type of image this is:
       name = name.replaceFirst(lecParen, '').trim();
     }
 
-    // 5. Extract trailing word "Practical" / "Prac" / "Lab" / "Tutorial" / "Tut"
-    final pracTail = RegExp(r'\s+(?:[-–—]\s*)?(?:practical|prac|lab)\s*$', caseSensitive: false);
-    final tutTail = RegExp(r'\s+(?:[-–—]\s*)?(?:tutorial|tut)\s*$', caseSensitive: false);
+    final pracTail = RegExp(
+      r'\s+(?:[-–—]\s*)?(?:practical|prac|lab)\s*$',
+      caseSensitive: false,
+    );
+    final tutTail = RegExp(
+      r'\s+(?:[-–—]\s*)?(?:tutorial|tut|recitation)\s*$',
+      caseSensitive: false,
+    );
     final mPrac = pracTail.firstMatch(name);
     final mTut = tutTail.firstMatch(name);
     if (mPrac != null && mPrac.start > 0) {
@@ -562,8 +788,11 @@ First decide which type of image this is:
       name = name.substring(0, mTut.start).trim();
     }
 
-    name = name.replaceAll(RegExp(r'\s+'), ' ').trim();
-    return _CleanedSubjectInfo(name, batch, typeHint);
+    return _CleanedSubjectInfo(
+      name.replaceAll(RegExp(r'\s+'), ' ').trim(),
+      batch,
+      typeHint,
+    );
   }
 
   static String _inferSessionType({
@@ -574,49 +803,54 @@ First decide which type of image this is:
     required String room,
     required int durationMinutes,
   }) {
-    final normalizedExplicit = _normalizeSessionType(explicitType);
-    if (normalizedExplicit.isNotEmpty) return normalizedExplicit;
+    final norm = _normalizeSessionType(explicitType);
+    if (norm.isNotEmpty) return norm;
     if (typeHint.isNotEmpty) return typeHint;
 
     final lowerSub = cleanSubject.toLowerCase();
     final lowerRoom = room.toLowerCase();
 
-    if (RegExp(r'\b(lab|ws|workshop|studio|drawing\s*hall|cc[-\s]?\d|sl[-\s]?\d)\b').hasMatch(lowerRoom)) {
+    if (RegExp(
+      r'\b(lab|ws|workshop|studio|drawing\s*hall|clinic|ward|ot|cc[-\s]?\d|sl[-\s]?\d)\b',
+    ).hasMatch(lowerRoom)) {
       return 'practical';
     }
-    if (RegExp(r'\b(lab|laboratory|practical|workshop|studio|clinic|hardware|drafting|drawing\s*sheet)\b').hasMatch(lowerSub)) {
+    if (RegExp(
+      r'\b(lab|laboratory|practical|workshop|studio|clinic|clinical|ward|posting|practicum|field\s*work|drafting|hardware)\b',
+    ).hasMatch(lowerSub)) {
       return 'practical';
     }
     if (RegExp(r'\b(tutorial|tut|recitation)\b').hasMatch(lowerSub)) {
       return 'tutorial';
     }
-
-    // Batch-split slot with no explicit word: treat as Practical or Tutorial, never plain Lecture
     if (batch.isNotEmpty) {
       if (durationMinutes >= 90) return 'practical';
-      if (RegExp(r'\b(math|maths|mathematics|calculus|algebra|statistics|discrete|numerical|english|communication|ethics|economics|management)\b').hasMatch(lowerSub)) {
+      if (RegExp(
+        r'\b(math|maths|mathematics|calculus|algebra|statistics|discrete|numerical|english|communication|ethics|economics|management|law|history|literature)\b',
+      ).hasMatch(lowerSub)) {
         return 'tutorial';
       }
       return 'practical';
     }
-
     return 'lecture';
   }
 
   static bool _isExamSectionKey(String rawKey) {
     final c = rawKey.trim().toLowerCase().replaceAll('_', ' ');
     return RegExp(
-      r'^(mse|ese|ut|ia|iat|tt|ca|mid\s*sem|mid\s*term|end\s*sem|unit\s*test|term\s*test|prelim|internal|external|exam|test|round)\s*[-–]?\s*(i|ii|iii|iv|1|2|3|4|a|b)?$',
+      r'^(mse|ese|ut|ia|iat|tt|ca|mid\s*sem|mid\s*term|end\s*sem|unit\s*test|term\s*test|final|finals|quiz|prelim|internal|external|exam|test|round)\s*[-–]?\s*(i|ii|iii|iv|1|2|3|4|a|b)?$',
     ).hasMatch(c);
   }
 
-  static bool _isWrapperKey(String k) => _wrapperKeys.contains(k.trim().toLowerCase().replaceAll(' ', '_'));
+  static bool _isWrapperKey(String k) =>
+      _wrapperKeys.contains(k.trim().toLowerCase().replaceAll(' ', '_'));
 
   static bool _isMetadataKey(String rawKey) {
     const meta = {
-      'type', 'version', 'exported_at', 'college', 'department', 'semester',
-      'sem', 'year', 'academic_year', 'scheme', 'division', 'branch', 'batch',
-      'block', 'room', 'note', 'notes', 'w_e_f', 'wef', 'effective_from',
+      'type', 'version', 'exported_at', 'college', 'university', 'department',
+      'semester', 'sem', 'term', 'year', 'academic_year', 'scheme', 'division',
+      'branch', 'program', 'batch', 'block', 'room', 'note', 'notes', 'w_e_f',
+      'wef', 'effective_from',
     };
     return meta.contains(rawKey.trim().toLowerCase());
   }
@@ -628,8 +862,11 @@ First decide which type of image this is:
       final k = entry.key.toString().trim();
       final v = entry.value;
       if (v is! Map && v is! List) continue;
-      if (_isWrapperKey(k) || _isMetadataKey(k) || _isExamSectionKey(k) ||
-          _normalizeDay(k) != null || _normalizeDate(k) != null) {
+      if (_isWrapperKey(k) ||
+          _isMetadataKey(k) ||
+          _isExamSectionKey(k) ||
+          _expandDays(k).isNotEmpty ||
+          _normalizeDate(k) != null) {
         return false;
       }
       count++;
@@ -647,16 +884,43 @@ First decide which type of image this is:
   }) {
     if (node is List) {
       for (final item in node) {
-        _collectEntries(item, out: out, contextDay: contextDay, contextDate: contextDate,
-            contextExamName: contextExamName, contextTimeRange: contextTimeRange);
+        _collectEntries(
+          item,
+          out: out,
+          contextDay: contextDay,
+          contextDate: contextDate,
+          contextExamName: contextExamName,
+          contextTimeRange: contextTimeRange,
+        );
       }
       return;
     }
     if (node is! Map) return;
 
-    final dayHere = _normalizeDay((node['day'] ?? node['day_of_week'] ?? node['weekday'] ?? '').toString()) ?? contextDay;
-    final dateHere = _normalizeDate((node['date'] ?? node['exam_date'] ?? node['day_date'] ?? '').toString()) ?? contextDate;
-    final rawExam = (node['exam_name'] ?? node['exam_type'] ?? node['round'] ?? node['test_name'] ?? '').toString().trim();
+    final rawDayText = (node['day'] ??
+            node['days'] ??
+            node['day_of_week'] ??
+            node['weekday'] ??
+            '')
+        .toString()
+        .trim();
+    final expandedDays = _expandDays(rawDayText);
+    final targetDays = expandedDays.isNotEmpty
+        ? expandedDays
+        : (contextDay.isNotEmpty ? [contextDay] : <String>[]);
+
+    final dateHere = _normalizeDate(
+          (node['date'] ?? node['exam_date'] ?? node['day_date'] ?? '')
+              .toString(),
+        ) ??
+        contextDate;
+    final rawExam = (node['exam_name'] ??
+            node['exam_type'] ??
+            node['round'] ??
+            node['test_name'] ??
+            '')
+        .toString()
+        .trim();
     final examHere = rawExam.isNotEmpty ? rawExam : contextExamName;
 
     final hasNested = node.values.any((v) => v is List || v is Map);
@@ -666,29 +930,49 @@ First decide which type of image this is:
       if (!_isValidSubjectName(subjectRaw)) return;
       var workingSubject = subjectRaw;
       String? embeddedTime;
-      final bm = RegExp(r'\(([^)]*\d{1,2}[:.]\d{2}[^)]*)\)').firstMatch(workingSubject);
+      final bm =
+          RegExp(r'\(([^)]*\d{1,2}[:.]\d{2}[^)]*)\)').firstMatch(workingSubject);
       if (bm != null) {
         embeddedTime = bm.group(1);
-        workingSubject = workingSubject.replaceFirst(bm.group(0) ?? '', '').trim();
+        workingSubject =
+            workingSubject.replaceFirst(bm.group(0) ?? '', '').trim();
       }
       if (!_isValidSubjectName(workingSubject)) return;
 
-      final pair = (embeddedTime != null ? _parseTimeRange(embeddedTime) : null) ??
-          _extractTimePair(node, contextTimeRange);
+      final pair =
+          (embeddedTime != null ? _parseTimeRange(embeddedTime) : null) ??
+              _extractTimePair(node, contextTimeRange);
 
       if (dateHere.isNotEmpty) {
         final p = pair ?? const _TimePair('09:00', '10:00');
         out.examRows.add(ExamSeedRow(
-          examName: examHere, date: dateHere, subjectName: workingSubject,
-          startTime: p.start, endTime: p.end,
+          examName: examHere,
+          date: dateHere,
+          subjectName: workingSubject,
+          startTime: p.start,
+          endTime: p.end,
         ));
-      } else if (dayHere.isNotEmpty && pair != null) {
-        final explicitBatch = (node['batch'] ?? node['practical_batch'] ?? node['lab_batch'] ?? node['group'] ?? '').toString();
-        final explicitType = (node['session_type'] ?? node['lecture_type'] ?? node['class_type'] ??
-                node['slot_type'] ?? node['category'] ?? node['mode'] ?? node['kind'] ??
-                node['format'] ?? node['type'] ?? '').toString();
-        final room = (node['room'] ?? node['lab'] ?? node['venue'] ?? '').toString();
-
+      } else if (targetDays.isNotEmpty && pair != null) {
+        final explicitBatch = (node['batch'] ??
+                node['practical_batch'] ??
+                node['lab_batch'] ??
+                node['group'] ??
+                node['team'] ??
+                '')
+            .toString();
+        final explicitType = (node['session_type'] ??
+                node['lecture_type'] ??
+                node['class_type'] ??
+                node['slot_type'] ??
+                node['category'] ??
+                node['mode'] ??
+                node['kind'] ??
+                node['format'] ??
+                node['type'] ??
+                '')
+            .toString();
+        final room =
+            (node['room'] ?? node['lab'] ?? node['venue'] ?? '').toString();
         final cleaned = _cleanSubjectAndBatch(workingSubject, explicitBatch);
         if (!_isValidSubjectName(cleaned.name)) return;
 
@@ -702,31 +986,57 @@ First decide which type of image this is:
           durationMinutes: durationMin,
         );
 
-        out.weeklyEntries.add(WeeklyImportEntry(
-          dayOfWeek: dayHere,
-          subjectName: cleaned.name,
-          startTime: pair.start,
-          endTime: pair.end,
-          sessionType: resolvedType,
-          batch: cleaned.batch,
-        ));
+        for (final dayItem in targetDays) {
+          out.weeklyEntries.add(WeeklyImportEntry(
+            dayOfWeek: dayItem,
+            subjectName: cleaned.name,
+            startTime: pair.start,
+            endTime: pair.end,
+            sessionType: resolvedType,
+            batch: cleaned.batch,
+          ));
+        }
       }
       return;
     }
 
-    final timeHere = (node['time'] ?? node['time_slot'] ?? node['timing'] ?? '').toString().trim();
+    final timeHere =
+        (node['time'] ?? node['time_slot'] ?? node['timing'] ?? '')
+            .toString()
+            .trim();
     final nextTime = timeHere.isNotEmpty ? timeHere : contextTimeRange;
+    final dayFallback = targetDays.isNotEmpty ? targetDays.first : contextDay;
+
     for (final entry in node.entries) {
       final k = entry.key.toString().trim();
       final v = entry.value;
       if (v is! List && v is! Map) continue;
-      _collectEntries(
-        v, out: out,
-        contextDay: _normalizeDay(k) ?? dayHere,
-        contextDate: _normalizeDate(k) ?? dateHere,
-        contextExamName: _isExamSectionKey(k) ? k : examHere,
-        contextTimeRange: _parseTimeRange(k) != null ? k : nextTime,
-      );
+      final keyDays = _expandDays(k);
+      final keyDate = _normalizeDate(k) ?? dateHere;
+      final keyExam = _isExamSectionKey(k) ? k : examHere;
+      final keyTime = _parseTimeRange(k) != null ? k : nextTime;
+
+      if (keyDays.length >= 2) {
+        for (final kd in keyDays) {
+          _collectEntries(
+            v,
+            out: out,
+            contextDay: kd,
+            contextDate: keyDate,
+            contextExamName: keyExam,
+            contextTimeRange: keyTime,
+          );
+        }
+      } else {
+        _collectEntries(
+          v,
+          out: out,
+          contextDay: keyDays.length == 1 ? keyDays.first : dayFallback,
+          contextDate: keyDate,
+          contextExamName: keyExam,
+          contextTimeRange: keyTime,
+        );
+      }
     }
   }
 
@@ -745,15 +1055,23 @@ First decide which type of image this is:
       if (seenW.add(k)) clean.weeklyEntries.add(s);
     }
     clean.weeklyEntries.sort((a, b) {
-      final d = _weekDays.indexOf(a.dayOfWeek).compareTo(_weekDays.indexOf(b.dayOfWeek));
+      final d =
+          _weekDays.indexOf(a.dayOfWeek).compareTo(_weekDays.indexOf(b.dayOfWeek));
       if (d != 0) return d;
       final t = a.startTime.compareTo(b.startTime);
-      if (t != 0) return t;
-      return a.batch.compareTo(b.batch);
+      return t != 0 ? t : a.batch.compareTo(b.batch);
     });
+    annotateSplitSizes(clean.weeklyEntries);
+
     final StringSet seenE = {};
     for (final e in raw.examRows) {
-      final k = [e.examName.trim().toLowerCase(), e.date, e.subjectName.trim().toLowerCase(), e.startTime, e.endTime].join('|');
+      final k = [
+        e.examName.trim().toLowerCase(),
+        e.date,
+        e.subjectName.trim().toLowerCase(),
+        e.startTime,
+        e.endTime,
+      ].join('|');
       if (seenE.add(k)) clean.examRows.add(e);
     }
     clean.examRows.sort((a, b) {
@@ -764,17 +1082,30 @@ First decide which type of image this is:
   }
 
   static ImportKind? _decideKind(String explicitType, _CollectedEntries e) {
-    if (explicitType == 'exam_timetable' && e.examRows.isNotEmpty) return ImportKind.examTimetable;
-    if (explicitType == 'weekly_timetable' && e.weeklyEntries.isNotEmpty) return ImportKind.weeklyTimetable;
-    if (e.examRows.isNotEmpty && e.weeklyEntries.isEmpty) return ImportKind.examTimetable;
-    if (e.weeklyEntries.isNotEmpty && e.examRows.isEmpty) return ImportKind.weeklyTimetable;
+    if (explicitType == 'exam_timetable' && e.examRows.isNotEmpty) {
+      return ImportKind.examTimetable;
+    }
+    if (explicitType == 'weekly_timetable' && e.weeklyEntries.isNotEmpty) {
+      return ImportKind.weeklyTimetable;
+    }
+    if (e.examRows.isNotEmpty && e.weeklyEntries.isEmpty) {
+      return ImportKind.examTimetable;
+    }
+    if (e.weeklyEntries.isNotEmpty && e.examRows.isEmpty) {
+      return ImportKind.weeklyTimetable;
+    }
     if (e.examRows.isNotEmpty || e.weeklyEntries.isNotEmpty) {
-      return e.examRows.length >= e.weeklyEntries.length ? ImportKind.examTimetable : ImportKind.weeklyTimetable;
+      return e.examRows.length >= e.weeklyEntries.length
+          ? ImportKind.examTimetable
+          : ImportKind.weeklyTimetable;
     }
     return null;
   }
 
-  static GroupOptionList _findMultiGroupOptions(RawMap map, {required String explicitType}) {
+  static GroupOptionList _findMultiGroupOptions(
+    RawMap map, {
+    required String explicitType,
+  }) {
     if (_looksLikeGroupMap(map)) {
       final GroupOptionList options = [];
       for (final entry in map.entries) {
@@ -790,7 +1121,9 @@ First decide which type of image this is:
         if (picked == ImportKind.examTimetable) {
           options.add(ImportGroupOption(label: k, examRows: cleaned.examRows));
         } else if (picked == ImportKind.weeklyTimetable) {
-          options.add(ImportGroupOption(label: k, weeklyEntries: cleaned.weeklyEntries));
+          options.add(
+            ImportGroupOption(label: k, weeklyEntries: cleaned.weeklyEntries),
+          );
         }
       }
       if (options.length >= 2) return options;
@@ -808,24 +1141,30 @@ First decide which type of image this is:
 
   static ParsedImportResult parseJsonInput(String rawInput) {
     if (rawInput.trim().isEmpty) {
-      return const ParsedImportResult(errorMessage: 'Paste a JSON file first.');
+      return const ParsedImportResult(
+        errorMessage: 'Paste a JSON file or shared timetable message first.',
+      );
     }
     final decoded = _safeJsonDecode(rawInput);
     if (decoded == null) {
       return const ParsedImportResult(
-        errorMessage: 'Could not read JSON. Make sure you copied the FULL output from Gemini (from the first "{" to the last "}").',
+        errorMessage:
+            'Could not read JSON. Make sure you copied the FULL output (from the first "{" to the last "}").',
       );
     }
     var explicitType = '';
     if (decoded is Map) {
       explicitType = (decoded['type'] ?? '').toString().trim().toLowerCase();
-      if (explicitType == 'study_tracker_backup' || (decoded.containsKey('tables') && decoded['tables'] is Map)) {
+      if (explicitType == 'study_tracker_backup' ||
+          (decoded.containsKey('tables') && decoded['tables'] is Map)) {
         return _parseBackupObject(decoded);
       }
       final groups = _findMultiGroupOptions(decoded, explicitType: explicitType);
       if (groups.length >= 2) {
         return ParsedImportResult(
-          kind: groups.first.examRows.isNotEmpty ? ImportKind.examTimetable : ImportKind.weeklyTimetable,
+          kind: groups.first.examRows.isNotEmpty
+              ? ImportKind.examTimetable
+              : ImportKind.weeklyTimetable,
           groupOptions: groups,
         );
       }
@@ -835,27 +1174,40 @@ First decide which type of image this is:
     final entries = _dedupeAndSort(raw);
     final kind = _decideKind(explicitType, entries);
     if (kind == ImportKind.examTimetable) {
-      return ParsedImportResult(kind: ImportKind.examTimetable, examRows: entries.examRows);
+      return ParsedImportResult(
+        kind: ImportKind.examTimetable,
+        examRows: entries.examRows,
+      );
     }
     if (kind == ImportKind.weeklyTimetable) {
-      return ParsedImportResult(kind: ImportKind.weeklyTimetable, weeklyEntries: entries.weeklyEntries);
+      return ParsedImportResult(
+        kind: ImportKind.weeklyTimetable,
+        weeklyEntries: entries.weeklyEntries,
+      );
     }
     return const ParsedImportResult(
-      errorMessage: 'No valid lectures or exams found in this JSON. Use "Copy Prompt for Gemini" and paste the full output.',
+      errorMessage:
+          'No valid lectures or exams found. Use "Copy Universal Prompt" and paste the full JSON.',
     );
   }
 
   static ParsedImportResult _parseBackupObject(RawMap rawMap) {
     final rawTables = rawMap['tables'];
     if (rawTables is! Map) {
-      return const ParsedImportResult(errorMessage: 'Backup JSON is missing the "tables" data.');
+      return const ParsedImportResult(
+        errorMessage: 'Backup JSON is missing the "tables" data.',
+      );
     }
     final JsonMap cleanTables = {};
-    rawTables.forEach((key, value) { cleanTables[key.toString()] = value; });
+    rawTables.forEach((key, value) {
+      cleanTables[key.toString()] = value;
+    });
     final JsonMap cleanProfile = {};
     final rawProfile = rawMap['profile'];
     if (rawProfile is Map) {
-      rawProfile.forEach((key, value) { cleanProfile[key.toString()] = value; });
+      rawProfile.forEach((key, value) {
+        cleanProfile[key.toString()] = value;
+      });
     }
     return ParsedImportResult(
       kind: ImportKind.fullBackup,
@@ -878,7 +1230,8 @@ First decide which type of image this is:
   static Future<String> exportWeeklyTimetableJson() async {
     final slots = await DatabaseHelper.instance.getAllActiveRegularSlots();
     slots.sort((a, b) {
-      final d = _weekDays.indexOf(a.dayOfWeek).compareTo(_weekDays.indexOf(b.dayOfWeek));
+      final d =
+          _weekDays.indexOf(a.dayOfWeek).compareTo(_weekDays.indexOf(b.dayOfWeek));
       return d != 0 ? d : a.startTime.compareTo(b.startTime);
     });
     final payload = {
@@ -936,21 +1289,37 @@ First decide which type of image this is:
     return fallback;
   }
 
-  static Future<RestoredProfileValues> applyFullBackup(ParsedBackupData backup) async {
+  static Future<RestoredProfileValues> applyFullBackup(
+    ParsedBackupData backup,
+  ) async {
     await DatabaseHelper.instance.restoreFullDatabaseMap(backup.tables);
     final prefs = await SharedPreferences.getInstance();
     final p = backup.profile;
-    final userName = (p['user_name'] ?? prefs.getString('user_name') ?? '').toString();
-    final greetingPrefix = (p['greeting_prefix'] ?? prefs.getString('greeting_prefix') ?? '').toString();
+    final userName =
+        (p['user_name'] ?? prefs.getString('user_name') ?? '').toString();
+    final greetingPrefix =
+        (p['greeting_prefix'] ?? prefs.getString('greeting_prefix') ?? '')
+            .toString();
     var semester = _readInt(p['semester'], prefs.getInt('semester') ?? 1);
     if (semester < 1) semester = 1;
     if (semester > 8) semester = 8;
-    final isDarkMode = _readBool(p['is_dark_mode'], prefs.getBool('is_dark_mode') ?? false);
-    final setupDone = _readBool(p['profile_setup_done'], userName.trim().isNotEmpty || (prefs.getBool('profile_setup_done') ?? false));
-    var reminderDays = _readInt(p['reminder_days_before'], prefs.getInt('reminder_days_before') ?? 3);
+    final isDarkMode =
+        _readBool(p['is_dark_mode'], prefs.getBool('is_dark_mode') ?? false);
+    final setupDone = _readBool(
+      p['profile_setup_done'],
+      userName.trim().isNotEmpty ||
+          (prefs.getBool('profile_setup_done') ?? false),
+    );
+    var reminderDays = _readInt(
+      p['reminder_days_before'],
+      prefs.getInt('reminder_days_before') ?? 3,
+    );
     if (reminderDays < 1) reminderDays = 1;
     if (reminderDays > 5) reminderDays = 5;
-    final notificationsEnabled = _readBool(p['notifications_enabled'], prefs.getBool('notifications_enabled') ?? true);
+    final notificationsEnabled = _readBool(
+      p['notifications_enabled'],
+      prefs.getBool('notifications_enabled') ?? true,
+    );
 
     await prefs.setBool('profile_setup_done', setupDone);
     await prefs.setString('user_name', userName);
