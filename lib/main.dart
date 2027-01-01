@@ -82,6 +82,31 @@ class _StudyTrackerAppState extends State<StudyTrackerApp> {
     });
   }
 
+  void _handleRestoreApplied(
+    String name,
+    String prefix,
+    int semester,
+    bool isDarkMode,
+  ) {
+    setState(() {
+      _userName = name;
+      _greetingPrefix = prefix;
+      _semester = semester;
+      _isDarkMode = isDarkMode;
+      _profileDone = name.trim().isNotEmpty;
+    });
+  }
+
+  void _handleAppReset() {
+    setState(() {
+      _isDarkMode = false;
+      _profileDone = false;
+      _userName = '';
+      _greetingPrefix = '';
+      _semester = 1;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -101,6 +126,8 @@ class _StudyTrackerAppState extends State<StudyTrackerApp> {
                 isDarkMode: _isDarkMode,
                 onToggleTheme: _toggleTheme,
                 onProfileUpdated: _handleProfileUpdated,
+                onRestoreApplied: _handleRestoreApplied,
+                onAppReset: _handleAppReset,
               )
             : ProfileSetupScreen(
                 key: const ValueKey<String>('profile_setup'),
