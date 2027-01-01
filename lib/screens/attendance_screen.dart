@@ -54,6 +54,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   late final String _todayWeekday;
 
   List<TimetableSlot> _todaySlots = [];
+  OverrideMap _overridesMap = {};
   SlotStatusMap _statusMap = {};
   String? _dayStatus; // 'holiday', 'exam', 'absent_day', or null
 
@@ -83,6 +84,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       date: _todayIso,
       dayOfWeek: _todayWeekday,
     );
+    final overrides = await db.getOverridesForDate(_todayIso);
     final statusMap = await db.getAttendanceMapForDate(_todayIso);
     final dayStatus = await db.getDayStatus(_todayIso);
     final monthly = await db.getMonthlyAttendance(_todayMonth);
@@ -93,6 +95,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     if (!mounted) return;
     setState(() {
       _todaySlots = slots;
+      _overridesMap = overrides;
       _statusMap = statusMap;
       _dayStatus = dayStatus;
       _monthlySummary = monthly;
@@ -106,7 +109,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Future<void> _handleDayModeTap(String targetStatus) async {
     final db = DatabaseHelper.instance;
 
-    // Tapping the already-active mode toggles / cancels it
     if (_dayStatus == targetStatus) {
       await db.setDayStatus(
         date: _todayIso,
@@ -126,7 +128,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       return;
     }
 
-    // Confirm only if switching to Holiday/Exam would clear already-marked lectures
     if ((targetStatus == 'holiday' || targetStatus == 'exam') &&
         _statusMap.isNotEmpty) {
       final modeLabel = targetStatus == 'holiday' ? 'Holiday' : 'Exam Day';
@@ -192,20 +193,64 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Future<void> _markSlot(TimetableSlot slot, String status) async {
     final slotId = slot.id;
     if (slotId == null) return;
-    // Anti-spam: tapping the already-selected choice does nothing
     if (_statusMap[slotId] == status) return;
     if (_dayStatus == 'holiday' || _dayStatus == 'exam') return;
+
+    final ov = _overridesMap[slotId];
+    final effectiveName = ov != null ? ov.subjectName : slot.subjectName;
+    final effectiveCode = ov != null ? ov.subjectCode : slot.subjectCode;
 
     await DatabaseHelper.instance.markAttendance(
       slotId: slotId,
       date: _todayIso,
       status: status,
-      subjectCode: slot.subjectCode,
-      subjectName: slot.subjectName,
+      subjectCode: effectiveCode,
+      subjectName: effectiveName,
       startTime: slot.startTime,
       endTime: slot.endTime,
     );
     await _loadData();
+  }
+
+  Future<void> _openSwapLecture(TimetableSlot slot) async {
+    final slotId = slot.id;
+    if (slotId == null) return;
+    final knownSubjects = await DatabaseHelper.instance.getKnownSubjects();
+    if (!mounted) return;
+
+    final currentOverride = _overridesMap[slotId];
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _SwapLectureSheet(
+        slot: slot,
+        dateIso: _todayIso,
+        currentOverride: currentOverride,
+        knownSubjects: knownSubjects,
+      ),
+    );
+
+    if (result == 'saved') {
+      await _loadData();
+      if (!mounted) return;
+      _showToast('Changed for today only (timetable untouched)');
+    } else if (result == 'reset') {
+      await _loadData();
+      if (!mounted) return;
+      _showToast('Restored original subject');
+    }
+  }
+
+  Future<void> _resetSwapQuick(TimetableSlot slot) async {
+    final slotId = slot.id;
+    if (slotId == null) return;
+    await DatabaseHelper.instance.clearLectureOverride(
+      slotId: slotId,
+      date: _todayIso,
+    );
+    await _loadData();
+    if (!mounted) return;
+    _showToast('Restored original subject');
   }
 
   Future<void> _deleteExtraLecture(TimetableSlot slot) async {
@@ -432,7 +477,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Today's Lectures Header + 2nd Absent-All trigger + Extra Lecture button
+                  // Today's Lectures Header + All Absent + Extra Lecture button
                   Row(
                     children: [
                       Expanded(
@@ -516,11 +561,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                           children: _todaySlots.map((slot) {
                             final status =
                                 slot.id == null ? null : _statusMap[slot.id!];
+                            final ov = slot.id == null
+                                ? null
+                                : _overridesMap[slot.id!];
                             return _LectureCard(
                               slot: slot,
+                              overrideInfo: ov,
                               selectedStatus: status,
                               onMarkPresent: () => _markSlot(slot, 'present'),
                               onMarkAbsent: () => _markSlot(slot, 'absent'),
+                              onSwapToday: () => _openSwapLecture(slot),
+                              onResetSwap: ov != null
+                                  ? () => _resetSwapQuick(slot)
+                                  : null,
                               onDeleteExtra: slot.isExtra
                                   ? () => _deleteExtraLecture(slot)
                                   : null,
@@ -615,7 +668,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                             ),
                                             const SizedBox(height: 2),
                                             Text(
-                                              '${stat.subjectCode} • ${stat.attended}/${stat.total} lectures',
+                                              '${stat.attended}/${stat.total} lectures',
                                               style: theme.textTheme.bodySmall
                                                   ?.copyWith(
                                                 color: theme.colorScheme
@@ -830,16 +883,22 @@ class _DayStatusBanner extends StatelessWidget {
 
 class _LectureCard extends StatelessWidget {
   final TimetableSlot slot;
+  final LectureOverride? overrideInfo;
   final String? selectedStatus;
   final VoidCallback onMarkPresent;
   final VoidCallback onMarkAbsent;
+  final VoidCallback onSwapToday;
+  final VoidCallback? onResetSwap;
   final VoidCallback? onDeleteExtra;
 
   const _LectureCard({
     required this.slot,
+    this.overrideInfo,
     required this.selectedStatus,
     required this.onMarkPresent,
     required this.onMarkAbsent,
+    required this.onSwapToday,
+    this.onResetSwap,
     this.onDeleteExtra,
   });
 
@@ -848,6 +907,9 @@ class _LectureCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isPresent = selectedStatus == 'present';
     final isAbsent = selectedStatus == 'absent';
+    final isSwapped = overrideInfo != null;
+    final displayedSubject =
+        isSwapped ? overrideInfo!.subjectName : slot.subjectName;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -856,6 +918,7 @@ class _LectureCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Row 1: Time + Extra / Swapped Badges + Delete Extra
             Row(
               children: [
                 Icon(
@@ -864,31 +927,38 @@ class _LectureCard extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 4),
-                Text(
-                  '${_formatDisplayTime(slot.startTime)} – ${_formatDisplayTime(slot.endTime)}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer.withOpacity(0.7),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                Expanded(
                   child: Text(
-                    slot.subjectCode,
+                    '${_formatDisplayTime(slot.startTime)} – ${_formatDisplayTime(slot.endTime)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.onPrimaryContainer,
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
+                if (isSwapped) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withOpacity(0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'SWAPPED',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ],
                 if (slot.isExtra) ...[
                   const SizedBox(width: 6),
                   Container(
@@ -910,7 +980,6 @@ class _LectureCard extends StatelessWidget {
                     ),
                   ),
                 ],
-                const Spacer(),
                 if (onDeleteExtra != null)
                   IconButton(
                     tooltip: 'Remove extra lecture',
@@ -921,13 +990,69 @@ class _LectureCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(
-              slot.subjectName,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+
+            // Row 2: Subject Name + Swap for Today button (+ quick Undo if swapped)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        displayedSubject,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (isSwapped)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            'Today only • Regular: ${slot.subjectName}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (onResetSwap != null)
+                  IconButton(
+                    tooltip: 'Undo swap',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onResetSwap,
+                    icon: Icon(
+                      Icons.undo_rounded,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    minimumSize: const Size(0, 32),
+                  ),
+                  onPressed: onSwapToday,
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                  label: const Text(
+                    'Swap',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
+
+            // Row 3: Single-choice Present / Absent
             Row(
               children: [
                 Expanded(
@@ -979,9 +1104,7 @@ class _SingleChoiceToggle extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       decoration: BoxDecoration(
-        color: selected
-            ? activeColor
-            : activeColor.withOpacity(0.08),
+        color: selected ? activeColor : activeColor.withOpacity(0.08),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: selected
@@ -1010,6 +1133,215 @@ class _SingleChoiceToggle extends StatelessWidget {
                   fontSize: 13,
                   color: selected ? Colors.white : activeColor,
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---- One-Day Substitute Lecture Sheet (Timetable stays untouched) ----
+class _SwapLectureSheet extends StatefulWidget {
+  final TimetableSlot slot;
+  final String dateIso;
+  final LectureOverride? currentOverride;
+  final List<SubjectAttendanceStat> knownSubjects;
+
+  const _SwapLectureSheet({
+    required this.slot,
+    required this.dateIso,
+    this.currentOverride,
+    required this.knownSubjects,
+  });
+
+  @override
+  State<_SwapLectureSheet> createState() => _SwapLectureSheetState();
+}
+
+class _SwapLectureSheetState extends State<_SwapLectureSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameController;
+  String _pickedName = '';
+  String _pickedCode = '';
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.currentOverride?.subjectName ?? '';
+    _nameController = TextEditingController(text: initial);
+    _pickedName = initial;
+    _pickedCode = widget.currentOverride?.subjectCode ?? '';
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveSwap() async {
+    if (!_formKey.currentState!.validate() || _saving) return;
+    final slotId = widget.slot.id;
+    if (slotId == null) return;
+
+    setState(() {
+      _saving = true;
+    });
+
+    final cleanName = _nameController.text.trim();
+    final db = DatabaseHelper.instance;
+
+    // If user typed back the original subject name, clear any override cleanly
+    if (cleanName.toLowerCase() ==
+        widget.slot.subjectName.trim().toLowerCase()) {
+      await db.clearLectureOverride(slotId: slotId, date: widget.dateIso);
+      if (!mounted) return;
+      Navigator.of(context).pop('reset');
+      return;
+    }
+
+    final resolvedCode =
+        _pickedName.trim().toLowerCase() == cleanName.toLowerCase()
+            ? _pickedCode
+            : '';
+
+    await db.setLectureOverride(
+      slotId: slotId,
+      date: widget.dateIso,
+      subjectName: cleanName,
+      subjectCode: resolvedCode,
+    );
+
+    if (!mounted) return;
+    Navigator.of(context).pop('saved');
+  }
+
+  Future<void> _resetOriginal() async {
+    final slotId = widget.slot.id;
+    if (slotId == null || _saving) return;
+
+    setState(() {
+      _saving = true;
+    });
+
+    await DatabaseHelper.instance.clearLectureOverride(
+      slotId: slotId,
+      date: widget.dateIso,
+    );
+
+    if (!mounted) return;
+    Navigator.of(context).pop('reset');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final currentShown =
+        (widget.currentOverride?.subjectName ?? widget.slot.subjectName)
+            .trim()
+            .toLowerCase();
+
+    final suggestions = widget.knownSubjects
+        .where((s) => s.subjectName.trim().toLowerCase() != currentShown)
+        .take(10)
+        .toList();
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Change Subject for Today',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Teacher unavailable or substitute class? Changes only today (${_formatDisplayTime(widget.slot.startTime)} – ${_formatDisplayTime(widget.slot.endTime)}). Your regular weekly timetable stays unchanged.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Regular lecture: ${widget.slot.subjectName}',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (suggestions.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Quick pick substitute',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: suggestions.map((sub) {
+                    return ActionChip(
+                      label: Text(sub.subjectName),
+                      onPressed: () {
+                        setState(() {
+                          _nameController.text = sub.subjectName;
+                          _pickedName = sub.subjectName;
+                          _pickedCode = sub.subjectCode;
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: 'Substitute Subject Name',
+                  hintText: 'e.g., Engineering Physics',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Enter subject name'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  if (widget.currentOverride != null) ...[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _saving ? null : _resetOriginal,
+                        icon: const Icon(Icons.undo_rounded, size: 18),
+                        label: const Text('Original'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton.icon(
+                      onPressed: _saving ? null : _saveSwap,
+                      icon: const Icon(Icons.check_rounded),
+                      label: const Text('Save for Today'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1062,7 +1394,7 @@ class _TimetableManagerSheetState extends State<_TimetableManagerSheet> {
       isScrollControlled: true,
       builder: (_) => _LectureFormSheet(
         title: 'Add Lecture ($_selectedDay)',
-        subtitle: 'Pick an existing subject chip or add a new subject.',
+        subtitle: 'Pick an existing subject chip or type a new subject name.',
         fixedDay: _selectedDay,
         isExtra: false,
         knownSubjects: _knownSubjects,
@@ -1105,7 +1437,7 @@ class _TimetableManagerSheetState extends State<_TimetableManagerSheet> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Start a new timetable?'),
         content: const Text(
-          'This clears your current active weekly lectures so you can add a new schedule. All past attendance records and monthly reports stay 100% safe.',
+          'This clears your current active weekly lectures so you can add a new schedule. All past attendance records and monthly reports stay safe.',
         ),
         actions: [
           TextButton(
@@ -1246,7 +1578,7 @@ class _TimetableManagerSheetState extends State<_TimetableManagerSheet> {
                                     ),
                                   ),
                                   subtitle: Text(
-                                    '${slot.subjectCode} • ${_formatDisplayTime(slot.startTime)} – ${_formatDisplayTime(slot.endTime)}',
+                                    '${_formatDisplayTime(slot.startTime)} – ${_formatDisplayTime(slot.endTime)}',
                                   ),
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -1288,7 +1620,7 @@ class _TimetableManagerSheetState extends State<_TimetableManagerSheet> {
   }
 }
 
-// ---- Reusable Add / Replace / Extra Lecture Form Sheet ----
+// ---- Reusable Add / Replace / Extra Lecture Form Sheet (No Subject Code) ----
 class _LectureFormSheet extends StatefulWidget {
   final String title;
   final String subtitle;
@@ -1314,8 +1646,9 @@ class _LectureFormSheet extends StatefulWidget {
 
 class _LectureFormSheetState extends State<_LectureFormSheet> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _codeController;
   late final TextEditingController _nameController;
+  String _pickedName = '';
+  String _pickedCode = '';
   late TimeOfDay _startTime;
   late TimeOfDay _endTime;
   String? _timeError;
@@ -1325,8 +1658,9 @@ class _LectureFormSheetState extends State<_LectureFormSheet> {
   void initState() {
     super.initState();
     final old = widget.replacingSlot;
-    _codeController = TextEditingController(text: old?.subjectCode ?? '');
     _nameController = TextEditingController(text: old?.subjectName ?? '');
+    _pickedName = old?.subjectName ?? '';
+    _pickedCode = old?.subjectCode ?? '';
     _startTime = old != null
         ? _parseTime(old.startTime, const TimeOfDay(hour: 9, minute: 0))
         : const TimeOfDay(hour: 9, minute: 0);
@@ -1350,7 +1684,6 @@ class _LectureFormSheetState extends State<_LectureFormSheet> {
 
   @override
   void dispose() {
-    _codeController.dispose();
     _nameController.dispose();
     super.dispose();
   }
@@ -1387,10 +1720,16 @@ class _LectureFormSheetState extends State<_LectureFormSheet> {
       _saving = true;
     });
 
+    final cleanName = _nameController.text.trim();
+    final resolvedCode =
+        _pickedName.trim().toLowerCase() == cleanName.toLowerCase()
+            ? _pickedCode
+            : '';
+
     final newSlot = TimetableSlot(
       dayOfWeek: widget.fixedDay,
-      subjectCode: _codeController.text.trim().toUpperCase(),
-      subjectName: _nameController.text.trim(),
+      subjectCode: resolvedCode,
+      subjectName: cleanName,
       startTime: _toHhMm(_startTime),
       endTime: _toHhMm(_endTime),
       isExtra: widget.isExtra,
@@ -1451,13 +1790,14 @@ class _LectureFormSheetState extends State<_LectureFormSheet> {
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children: widget.knownSubjects.take(8).map((sub) {
+                  children: widget.knownSubjects.take(10).map((sub) {
                     return ActionChip(
-                      label: Text('${sub.subjectCode} • ${sub.subjectName}'),
+                      label: Text(sub.subjectName),
                       onPressed: () {
                         setState(() {
-                          _codeController.text = sub.subjectCode;
                           _nameController.text = sub.subjectName;
+                          _pickedName = sub.subjectName;
+                          _pickedCode = sub.subjectCode;
                         });
                       },
                     );
@@ -1465,19 +1805,6 @@ class _LectureFormSheetState extends State<_LectureFormSheet> {
                 ),
               ],
               const SizedBox(height: 14),
-              TextFormField(
-                controller: _codeController,
-                textCapitalization: TextCapitalization.characters,
-                decoration: InputDecoration(
-                  labelText: 'Subject Code (e.g., BSC101)',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Enter subject code' : null,
-              ),
-              const SizedBox(height: 12),
               TextFormField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.words,
@@ -1487,8 +1814,9 @@ class _LectureFormSheetState extends State<_LectureFormSheet> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Enter subject name' : null,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Enter subject name'
+                    : null,
               ),
               const SizedBox(height: 12),
               Row(
@@ -1497,7 +1825,9 @@ class _LectureFormSheetState extends State<_LectureFormSheet> {
                     child: OutlinedButton.icon(
                       onPressed: () => _pickTime(true),
                       icon: const Icon(Icons.access_time_rounded, size: 18),
-                      label: Text('Start: ${_formatDisplayTime(_toHhMm(_startTime))}'),
+                      label: Text(
+                        'Start: ${_formatDisplayTime(_toHhMm(_startTime))}',
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1505,7 +1835,9 @@ class _LectureFormSheetState extends State<_LectureFormSheet> {
                     child: OutlinedButton.icon(
                       onPressed: () => _pickTime(false),
                       icon: const Icon(Icons.access_time_rounded, size: 18),
-                      label: Text('End: ${_formatDisplayTime(_toHhMm(_endTime))}'),
+                      label: Text(
+                        'End: ${_formatDisplayTime(_toHhMm(_endTime))}',
+                      ),
                     ),
                   ),
                 ],
