@@ -7,6 +7,18 @@ import '../models/study_models.dart';
 typedef SlotStatusMap = Map<int, String>;
 typedef OverrideMap = Map<int, LectureOverride>;
 
+class DailyFocusTotal {
+  final String date; // 'YYYY-MM-DD'
+  final String shortLabel; // 'M', 'T', etc.
+  final int seconds;
+
+  const DailyFocusTotal({
+    required this.date,
+    required this.shortLabel,
+    required this.seconds,
+  });
+}
+
 class DatabaseHelper {
   DatabaseHelper._internal();
   static final DatabaseHelper instance = DatabaseHelper._internal();
@@ -481,6 +493,37 @@ class DatabaseHelper {
           ),
     );
     return result;
+  }
+
+  Future<List<String>> getSubjectNamesForPicker() async {
+    final db = await database;
+    final seen = <String>{};
+    final names = <String>[];
+
+    void addName(String raw) {
+      final clean = raw.trim();
+      if (clean.isEmpty) return;
+      final key = clean.toLowerCase();
+      if (seen.contains(key)) return;
+      seen.add(key);
+      names.add(clean);
+    }
+
+    final known = await getKnownSubjects();
+    for (final item in known) {
+      addName(item.subjectName);
+    }
+
+    final sylRows = await db.query(
+      'syllabus_items',
+      columns: ['subject_name'],
+    );
+    for (final row in sylRows) {
+      addName(row['subject_name'] as String? ?? '');
+    }
+
+    names.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return names;
   }
 
   // ---- Anti-Spam Attendance Upsert (with Snapshot) ----
@@ -1078,7 +1121,88 @@ class DatabaseHelper {
     );
   }
 
-  // ---- Focus Hours Math ----
+  // ---- Tasks & Assignments CRUD ----
+  Future<List<TaskItem>> getAllTasks() async {
+    final db = await database;
+    final rows = await db.rawQuery('''
+      SELECT * FROM tasks
+      ORDER BY
+        CASE WHEN status = 'process' THEN 0 ELSE 1 END,
+        date ASC,
+        COALESCE(start_time, '99:99') ASC,
+        id DESC
+    ''');
+    return rows.map((row) => TaskItem.fromMap(row)).toList();
+  }
+
+  Future<int> insertTask(TaskItem task) async {
+    final db = await database;
+    final data = task.toMap();
+    data.remove('id');
+    return db.insert('tasks', data);
+  }
+
+  Future<void> updateTask(TaskItem task) async {
+    final taskId = task.id;
+    if (taskId == null) return;
+    final db = await database;
+    final data = task.toMap();
+    data.remove('id');
+    await db.update(
+      'tasks',
+      data,
+      where: 'id = ?',
+      whereArgs: [taskId],
+    );
+  }
+
+  Future<void> toggleTaskStatus(int id, String newStatus) async {
+    final db = await database;
+    await db.update(
+      'tasks',
+      {'status': newStatus},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> deleteTask(int id) async {
+    final db = await database;
+    await db.delete(
+      'tasks',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  // ---- Focus Hours CRUD & Stats ----
+  Future<int> insertFocusSession(FocusSession session) async {
+    final db = await database;
+    final data = session.toMap();
+    data.remove('id');
+    return db.insert('focus_sessions', data);
+  }
+
+  Future<List<FocusSession>> getFocusSessionsForDate(String date) async {
+    final db = await database;
+    final rows = await db.query(
+      'focus_sessions',
+      where: 'date = ?',
+      whereArgs: [date],
+      orderBy: 'id DESC',
+    );
+    return rows.map((row) => FocusSession.fromMap(row)).toList();
+  }
+
+  Future<void> deleteFocusSession(int id) async {
+    final db = await database;
+    await db.delete(
+      'focus_sessions',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<int> getFocusSecondsForDate(String date) async {
     final db = await database;
     final rows = await db.query(
@@ -1092,5 +1216,72 @@ class DatabaseHelper {
       total += (row['duration_seconds'] as int? ?? 0);
     }
     return total;
+  }
+
+  Future<int> getFocusSecondsBetween(String startDate, String endDate) async {
+    final db = await database;
+    final rows = await db.query(
+      'focus_sessions',
+      columns: ['duration_seconds'],
+      where: 'date >= ? AND date <= ?',
+      whereArgs: [startDate, endDate],
+    );
+    int total = 0;
+    for (final row in rows) {
+      total += (row['duration_seconds'] as int? ?? 0);
+    }
+    return total;
+  }
+
+  Future<int> getTotalFocusSeconds() async {
+    final db = await database;
+    final rows = await db.query(
+      'focus_sessions',
+      columns: ['duration_seconds'],
+    );
+    int total = 0;
+    for (final row in rows) {
+      total += (row['duration_seconds'] as int? ?? 0);
+    }
+    return total;
+  }
+
+  Future<List<DailyFocusTotal>> getDailyFocusTotals(int days) async {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day - (days - 1));
+    final startIso = DateFormat('yyyy-MM-dd').format(start);
+    final endIso = DateFormat('yyyy-MM-dd').format(now);
+
+    final db = await database;
+    final rows = await db.query(
+      'focus_sessions',
+      columns: ['date', 'duration_seconds'],
+      where: 'date >= ? AND date <= ?',
+      whereArgs: [startIso, endIso],
+    );
+
+    final totalsByDate = <String, int>{};
+    for (final row in rows) {
+      final date = row['date'] as String? ?? '';
+      final sec = row['duration_seconds'] as int? ?? 0;
+      if (date.isNotEmpty) {
+        totalsByDate[date] = (totalsByDate[date] ?? 0) + sec;
+      }
+    }
+
+    const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final list = <DailyFocusTotal>[];
+    for (int i = 0; i < days; i++) {
+      final d = DateTime(start.year, start.month, start.day + i);
+      final iso = DateFormat('yyyy-MM-dd').format(d);
+      list.add(
+        DailyFocusTotal(
+          date: iso,
+          shortLabel: letters[d.weekday - 1],
+          seconds: totalsByDate[iso] ?? 0,
+        ),
+      );
+    }
+    return list;
   }
 }
