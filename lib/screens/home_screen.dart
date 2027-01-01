@@ -11,6 +11,7 @@ class HomeScreen extends StatefulWidget {
   final String greetingPrefix;
   final int semester;
   final VoidCallback onOpenSettings;
+  final void Function(int tabIndex)? onOpenTab;
 
   const HomeScreen({
     super.key,
@@ -18,6 +19,7 @@ class HomeScreen extends StatefulWidget {
     required this.greetingPrefix,
     required this.semester,
     required this.onOpenSettings,
+    this.onOpenTab,
   });
 
   @override
@@ -41,6 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
       const AttendanceSummary(attended: 0, total: 0);
   String? _todayDayStatus;
   double _syllabusPercent = 0.0;
+  int _todayFocusSeconds = 0;
   List<TaskItem> _alerts = [];
   bool _loading = true;
 
@@ -75,6 +78,8 @@ class _HomeScreenState extends State<HomeScreen> {
         await DatabaseHelper.instance.getMonthlyAttendance(yearMonth);
     final overall = await DatabaseHelper.instance.getOverallAttendance();
     final todayStatus = await DatabaseHelper.instance.getDayStatus(today);
+    final todayFocus =
+        await DatabaseHelper.instance.getFocusSecondsForDate(today);
 
     final db = await DatabaseHelper.instance.database;
 
@@ -91,8 +96,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final taskRows = await db.query(
       'tasks',
-      where: 'status != ? AND date >= ?',
-      whereArgs: ['done', today],
+      where: 'status != ?',
+      whereArgs: ['done'],
       orderBy: 'date ASC',
       limit: 5,
     );
@@ -104,9 +109,19 @@ class _HomeScreenState extends State<HomeScreen> {
       _overallAttendance = overall;
       _todayDayStatus = todayStatus;
       _syllabusPercent = syllabusPct;
+      _todayFocusSeconds = todayFocus;
       _alerts = alerts;
       _loading = false;
     });
+  }
+
+  String _formatFocusShort(int totalSec) {
+    final hours = totalSec ~/ 3600;
+    final mins = (totalSec % 3600) ~/ 60;
+    if (hours > 0) return '${hours}h ${mins}m';
+    if (mins > 0) return '${mins}m';
+    if (totalSec > 0) return '${totalSec}s';
+    return '0m';
   }
 
   String _dayStatusLabel(String status) {
@@ -119,6 +134,41 @@ class _HomeScreenState extends State<HomeScreen> {
     if (status == 'holiday') return const Color(0xFF0284C7);
     if (status == 'exam') return const Color(0xFF7C3AED);
     return const Color(0xFFDC2626);
+  }
+
+  String _taskDueTag(String isoDate) {
+    final parts = isoDate.split('-');
+    if (parts.length != 3) return isoDate;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return isoDate;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final due = DateTime(y, m, d);
+    final diff = due.difference(today).inDays;
+    if (diff < 0) return 'Overdue';
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Tomorrow';
+    return DateFormat('d MMM').format(due);
+  }
+
+  Color _taskDueColor(String isoDate, ThemeData theme) {
+    final parts = isoDate.split('-');
+    if (parts.length != 3) return theme.colorScheme.onSurfaceVariant;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) {
+      return theme.colorScheme.onSurfaceVariant;
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final due = DateTime(y, m, d);
+    final diff = due.difference(today).inDays;
+    if (diff <= 0) return const Color(0xFFDC2626);
+    if (diff <= 3) return const Color(0xFFD97706);
+    return theme.colorScheme.primary;
   }
 
   @override
@@ -186,43 +236,86 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   // Today's Tasks & Upcoming Assignments Card
                   Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Today\'s Tasks & Upcoming Assignments',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          if (_alerts.isEmpty)
-                            Text(
-                              'All caught up! No pending tasks or submissions.',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            )
-                          else
-                            ..._alerts.map(
-                              (item) => ListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                leading: Icon(
-                                  item.type == 'assignment'
-                                      ? Icons.assignment_late_outlined
-                                      : Icons.check_circle_outline,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: widget.onOpenTab != null
+                          ? () => widget.onOpenTab!(3)
+                          : null,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Today\'s Tasks & Upcoming Assignments',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 18,
                                   color: theme.colorScheme.primary,
                                 ),
-                                title: Text(item.title),
-                                subtitle: Text(
-                                  '${item.type.toUpperCase()} • ${item.date}',
-                                ),
-                              ),
+                              ],
                             ),
-                        ],
+                            const SizedBox(height: 8),
+                            if (_alerts.isEmpty)
+                              Text(
+                                'All caught up! No pending tasks or submissions.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              )
+                            else
+                              ..._alerts.map(
+                                (item) {
+                                  final tagColor =
+                                      _taskDueColor(item.date, theme);
+                                  return ListTile(
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(
+                                      item.type == 'assignment'
+                                          ? Icons.assignment_late_outlined
+                                          : Icons.check_circle_outline,
+                                      color: tagColor,
+                                    ),
+                                    title: Text(
+                                      item.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    subtitle: Text(
+                                      '${item.type.toUpperCase()}${item.subjectCode != null && item.subjectCode!.isNotEmpty ? ' • ${item.subjectCode}' : ''}',
+                                    ),
+                                    trailing: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: tagColor.withOpacity(0.14),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        _taskDueTag(item.date),
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: tagColor,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -333,38 +426,107 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   // Syllabus Progress Card
                   Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          CircularGauge(
-                            percentage: _syllabusPercent,
-                            size: 72,
-                            strokeWidth: 7,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Syllabus Completion',
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Track subjects, modules, topics & PYQs in the Syllabus tab.',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: widget.onOpenTab != null
+                          ? () => widget.onOpenTab!(2)
+                          : null,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            CircularGauge(
+                              percentage: _syllabusPercent,
+                              size: 72,
+                              strokeWidth: 7,
+                              color: theme.colorScheme.primary,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Syllabus Completion',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Track subjects, modules, topics & PYQs in the Syllabus tab.',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Today's Focus Hours Card
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: widget.onOpenTab != null
+                          ? () => widget.onOpenTab!(4)
+                          : null,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Icon(
+                                Icons.timer_outlined,
+                                size: 28,
+                                color: theme.colorScheme.onPrimaryContainer,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Today\'s Focus',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _todayFocusSeconds == 0
+                                        ? 'Start a focus timer or stopwatch session.'
+                                        : '${_formatFocusShort(_todayFocusSeconds)} logged today — keep it going!',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              _formatFocusShort(_todayFocusSeconds),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.chevron_right_rounded),
+                          ],
+                        ),
                       ),
                     ),
                   ),
