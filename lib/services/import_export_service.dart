@@ -6,7 +6,6 @@ import '../db/database_helper.dart';
 import '../models/study_models.dart';
 import 'notification_service.dart';
 
-typedef DynamicList = List<dynamic>;
 typedef RawMap = Map<dynamic, dynamic>;
 typedef StringList = List<String>;
 typedef StringSet = Set<String>;
@@ -20,18 +19,12 @@ enum ImportKind { weeklyTimetable, examTimetable, fullBackup }
 class _TimePair {
   final String start;
   final String end;
-
   const _TimePair(this.start, this.end);
 }
 
 class _CollectedEntries {
-  final TimetableList weeklySlots;
-  final ExamList examRows;
-
-  _CollectedEntries()
-      : weeklySlots = [],
-        examRows = [];
-
+  final TimetableList weeklySlots = [];
+  final ExamList examRows = [];
   int get totalCount => weeklySlots.length + examRows.length;
 }
 
@@ -39,13 +32,11 @@ class ImportGroupOption {
   final String label;
   final TimetableList weeklySlots;
   final ExamList examRows;
-
   const ImportGroupOption({
     required this.label,
     this.weeklySlots = const [],
     this.examRows = const [],
   });
-
   int get count => weeklySlots.isNotEmpty ? weeklySlots.length : examRows.length;
 }
 
@@ -112,109 +103,30 @@ class RestoredProfileValues {
 
 class ImportExportService {
   static const StringList _weekDays = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-    'Sunday',
+    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
   ];
 
   static const StringSet _wrapperKeys = {
-    'type',
-    'lectures',
-    'weekly_timetable',
-    'weekly',
-    'timetable',
-    'schedule',
-    'classes',
-    'regular_classes',
-    'slots',
-    'days',
-    'week',
-    'data',
-    'result',
-    'output',
-    'response',
-    'items',
-    'entries',
-    'records',
-    'exams',
-    'exam_timetable',
-    'exam_schedule',
-    'exam',
-    'tests',
-    'papers',
-    'subjects',
-    'sessions',
-    'rounds',
-    'sections',
-    'rows',
-    'list',
-    'details',
-    'calendar',
-    'branches',
-    'divisions',
-    'departments',
-    'batches',
-    'time_slots',
-    'periods',
+    'type', 'lectures', 'weekly_timetable', 'weekly', 'timetable', 'schedule',
+    'classes', 'regular_classes', 'slots', 'days', 'week', 'data', 'result',
+    'output', 'response', 'items', 'entries', 'records', 'exams',
+    'exam_timetable', 'exam_schedule', 'exam', 'tests', 'papers', 'subjects',
+    'sessions', 'rounds', 'sections', 'rows', 'list', 'details', 'calendar',
+    'branches', 'divisions', 'departments', 'batches', 'time_slots', 'periods',
   };
 
   static const StringSet _skipSubjectValues = {
-    '',
-    '-',
-    '--',
-    '---',
-    '–',
-    '—',
-    'n/a',
-    'na',
-    'none',
-    'null',
-    'nil',
-    'free',
-    'free period',
-    'no class',
-    'no lecture',
-    'no exam',
-    'holiday',
-    'break',
-    'tea break',
-    'lunch break',
-    'short break',
-    'long break',
-    'recess',
-    'lunch',
-    'tea',
+    '', '-', '--', '---', '–', '—', 'n/a', 'na', 'none', 'null', 'nil',
+    'free', 'free period', 'no class', 'no lecture', 'no exam', 'holiday',
+    'break', 'tea break', 'lunch break', 'short break', 'long break',
+    'recess', 'lunch', 'tea',
   };
 
   static const StringIntMap _monthMap = {
-    'jan': 1,
-    'january': 1,
-    'feb': 2,
-    'february': 2,
-    'mar': 3,
-    'march': 3,
-    'apr': 4,
-    'april': 4,
-    'may': 5,
-    'jun': 6,
-    'june': 6,
-    'jul': 7,
-    'july': 7,
-    'aug': 8,
-    'august': 8,
-    'sep': 9,
-    'sept': 9,
-    'september': 9,
-    'oct': 10,
-    'october': 10,
-    'nov': 11,
-    'november': 11,
-    'dec': 12,
-    'december': 12,
+    'jan': 1, 'january': 1, 'feb': 2, 'february': 2, 'mar': 3, 'march': 3,
+    'apr': 4, 'april': 4, 'may': 5, 'jun': 6, 'june': 6, 'jul': 7, 'july': 7,
+    'aug': 8, 'august': 8, 'sep': 9, 'sept': 9, 'september': 9, 'oct': 10,
+    'october': 10, 'nov': 11, 'november': 11, 'dec': 12, 'december': 12,
   };
 
   static const String universalGeminiPrompt = '''
@@ -258,27 +170,18 @@ First decide which type of image this is:
     String extraBatch = '',
   }) {
     final StringList details = [];
-    if (branch.trim().isNotEmpty) {
-      details.add('Branch = ${branch.trim()}');
-    }
-    if (division.trim().isNotEmpty) {
-      details.add('Division = ${division.trim()}');
-    }
-    if (batch.trim().isNotEmpty) {
-      details.add('Practical Batch = ${batch.trim()}');
-    }
+    if (branch.trim().isNotEmpty) details.add('Branch = ' + branch.trim());
+    if (division.trim().isNotEmpty) details.add('Division = ' + division.trim());
+    if (batch.trim().isNotEmpty) details.add('Practical Batch = ' + batch.trim());
     if (extraBatch.trim().isNotEmpty) {
-      details.add('Other Batch (PCE/WS/Tutorial) = ${extraBatch.trim()}');
+      details.add('Other Batch (PCE/WS/Tutorial) = ' + extraBatch.trim());
     }
-
-    final joinedDetails = details.join(', ');
-    final detailsLine = details.isEmpty
+    final line = details.isEmpty
         ? 'My details: [Not specified - if multiple branches/divisions exist, keep them clearly separated or use the one I name in chat]'
-        : 'My details: $joinedDetails';
-
+        : 'My details: ' + details.join(', ');
     return universalGeminiPrompt.replaceFirst(
       'My details: Branch = [if applicable], Division = [e.g., Div D], Practical Batch = [e.g., D1], Other Batch (e.g., PCE/WS) = [e.g., D1]',
-      detailsLine,
+      line,
     );
   }
 
@@ -291,7 +194,6 @@ First decide which type of image this is:
         .replaceAll('\u201C', '"')
         .replaceAll('\u201D', '"')
         .trim();
-
     if (text.contains('```')) {
       final fenceStart = text.indexOf('```');
       final afterOpen = text.indexOf('\n', fenceStart);
@@ -300,25 +202,18 @@ First decide which type of image this is:
         text = text.substring(afterOpen + 1, fenceEnd).trim();
       }
     }
-
     final firstBrace = text.indexOf('{');
     final firstBracket = text.indexOf('[');
     var start = -1;
     var end = -1;
-
-    if (firstBrace != -1 &&
-        (firstBracket == -1 || firstBrace < firstBracket)) {
+    if (firstBrace != -1 && (firstBracket == -1 || firstBrace < firstBracket)) {
       start = firstBrace;
       end = text.lastIndexOf('}');
     } else if (firstBracket != -1) {
       start = firstBracket;
       end = text.lastIndexOf(']');
     }
-
-    if (start != -1 && end > start) {
-      return text.substring(start, end + 1).trim();
-    }
-    return text;
+    return (start != -1 && end > start) ? text.substring(start, end + 1).trim() : text;
   }
 
   static dynamic _safeJsonDecode(String raw) {
@@ -327,12 +222,12 @@ First decide which type of image this is:
     try {
       return jsonDecode(cleaned);
     } catch (_) {
-      final noTrailingCommas = cleaned.replaceAllMapped(
+      final fixed = cleaned.replaceAllMapped(
         RegExp(r',\s*([}\]])'),
         (Match m) => m.group(1) ?? '',
       );
       try {
-        return jsonDecode(noTrailingCommas);
+        return jsonDecode(fixed);
       } catch (_) {
         return null;
       }
@@ -340,84 +235,62 @@ First decide which type of image this is:
   }
 
   static String? _normalizeDay(String raw) {
-    final clean = raw.trim().toLowerCase().replaceAll('.', '');
-    if (RegExp(r'^(monday|mon)\$').hasMatch(clean)) return 'Monday';
-    if (RegExp(r'^(tuesday|tues|tue)\$').hasMatch(clean)) return 'Tuesday';
-    if (RegExp(r'^(wednesday|wed)\$').hasMatch(clean)) return 'Wednesday';
-    if (RegExp(r'^(thursday|thurs|thur|thu)\$').hasMatch(clean)) {
-      return 'Thursday';
-    }
-    if (RegExp(r'^(friday|fri)\$').hasMatch(clean)) return 'Friday';
-    if (RegExp(r'^(saturday|sat)\$').hasMatch(clean)) return 'Saturday';
-    if (RegExp(r'^(sunday|sun)\$').hasMatch(clean)) return 'Sunday';
+    final c = raw.trim().toLowerCase().replaceAll('.', '');
+    if (RegExp(r'^(monday|mon)$').hasMatch(c)) return 'Monday';
+    if (RegExp(r'^(tuesday|tues|tue)$').hasMatch(c)) return 'Tuesday';
+    if (RegExp(r'^(wednesday|wed)$').hasMatch(c)) return 'Wednesday';
+    if (RegExp(r'^(thursday|thurs|thur|thu)$').hasMatch(c)) return 'Thursday';
+    if (RegExp(r'^(friday|fri)$').hasMatch(c)) return 'Friday';
+    if (RegExp(r'^(saturday|sat)$').hasMatch(c)) return 'Saturday';
+    if (RegExp(r'^(sunday|sun)$').hasMatch(c)) return 'Sunday';
     return null;
   }
 
   static String? _makeIsoDate(int year, int month, int day) {
-    var fullYear = year;
-    if (fullYear < 100) fullYear += 2000;
+    final y = year < 100 ? year + 2000 : year;
     if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-    final dt = DateTime(fullYear, month, day);
-    if (dt.year != fullYear || dt.month != month || dt.day != day) return null;
-    final yStr = fullYear.toString().padLeft(4, '0');
-    final mStr = month.toString().padLeft(2, '0');
-    final dStr = day.toString().padLeft(2, '0');
-    return '\$yStr-$mStr-$dStr';
+    final dt = DateTime(y, month, day);
+    if (dt.year != y || dt.month != month || dt.day != day) return null;
+    return [
+      y.toString().padLeft(4, '0'),
+      month.toString().padLeft(2, '0'),
+      day.toString().padLeft(2, '0'),
+    ].join('-');
   }
 
   static String? _normalizeDate(String raw) {
-    final clean = raw.trim();
-    if (clean.isEmpty) return null;
+    final c = raw.trim();
+    if (c.isEmpty) return null;
 
-    // YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD
-    final isoMatch =
-        RegExp(r'^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})').firstMatch(clean);
-    if (isoMatch != null) {
-      final y = int.tryParse(isoMatch.group(1) ?? '');
-      final m = int.tryParse(isoMatch.group(2) ?? '');
-      final d = int.tryParse(isoMatch.group(3) ?? '');
-      if (y != null && m != null && d != null) {
-        return _makeIsoDate(y, m, d);
-      }
+    final iso = RegExp(r'^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})').firstMatch(c);
+    if (iso != null) {
+      final y = int.tryParse(iso.group(1) ?? '');
+      final m = int.tryParse(iso.group(2) ?? '');
+      final d = int.tryParse(iso.group(3) ?? '');
+      if (y != null && m != null && d != null) return _makeIsoDate(y, m, d);
     }
-
-    // DD/MM/YYYY or DD-MM-YY
-    final dmyMatch =
-        RegExp(r'^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\$').firstMatch(clean);
-    if (dmyMatch != null) {
-      final d = int.tryParse(dmyMatch.group(1) ?? '');
-      final m = int.tryParse(dmyMatch.group(2) ?? '');
-      final y = int.tryParse(dmyMatch.group(3) ?? '');
-      if (y != null && m != null && d != null) {
-        return _makeIsoDate(y, m, d);
-      }
+    final dmy = RegExp(r'^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$').firstMatch(c);
+    if (dmy != null) {
+      final d = int.tryParse(dmy.group(1) ?? '');
+      final m = int.tryParse(dmy.group(2) ?? '');
+      final y = int.tryParse(dmy.group(3) ?? '');
+      if (y != null && m != null && d != null) return _makeIsoDate(y, m, d);
     }
-
-    // 25 Jan 2027 / 25-Jan-2027 / Monday, 25 January 2027
-    final lower = clean.toLowerCase().replaceAll(',', ' ');
-    final dMonY =
-        RegExp(r'(\d{1,2})[\s-]+([a-z]{3,9})[\s-]+(\d{2,4})').firstMatch(lower);
+    final lower = c.toLowerCase().replaceAll(',', ' ');
+    final dMonY = RegExp(r'(\d{1,2})[\s-]+([a-z]{3,9})[\s-]+(\d{2,4})').firstMatch(lower);
     if (dMonY != null) {
       final d = int.tryParse(dMonY.group(1) ?? '');
       final m = _monthMap[dMonY.group(2) ?? ''];
       final y = int.tryParse(dMonY.group(3) ?? '');
-      if (y != null && m != null && d != null) {
-        return _makeIsoDate(y, m, d);
-      }
+      if (y != null && m != null && d != null) return _makeIsoDate(y, m, d);
     }
-
-    // Jan 25 2027
-    final monDY =
-        RegExp(r'([a-z]{3,9})[\s-]+(\d{1,2})[\s-]+(\d{2,4})').firstMatch(lower);
+    final monDY = RegExp(r'([a-z]{3,9})[\s-]+(\d{1,2})[\s-]+(\d{2,4})').firstMatch(lower);
     if (monDY != null) {
       final m = _monthMap[monDY.group(1) ?? ''];
       final d = int.tryParse(monDY.group(2) ?? '');
       final y = int.tryParse(monDY.group(3) ?? '');
-      if (y != null && m != null && d != null) {
-        return _makeIsoDate(y, m, d);
-      }
+      if (y != null && m != null && d != null) return _makeIsoDate(y, m, d);
     }
-
     return null;
   }
 
@@ -425,235 +298,148 @@ First decide which type of image this is:
     return raw
         .trim()
         .toLowerCase()
-        .replaceAll(RegExp(r'a\s+m(?=\b|\$)'), 'am')
-        .replaceAll(RegExp(r'p\s+m(?=\b|\$)'), 'pm')
+        .replaceAll(RegExp(r'a\s+m(?=\b|$)'), 'am')
+        .replaceAll(RegExp(r'p\s+m(?=\b|$)'), 'pm')
         .replaceAll(RegExp(r'\s+'), ' ');
   }
 
   static int? _rawHourMinute(String token) {
-    final clean = _cleanTimeText(token);
-    final hm = RegExp(r'^(\d{1,2})[:.](\d{2})\s*(am|pm)?\$').firstMatch(clean);
+    final c = _cleanTimeText(token);
+    final hm = RegExp(r'^(\d{1,2})[:.](\d{2})\s*(am|pm)?$').firstMatch(c);
     if (hm != null) {
       var h = int.tryParse(hm.group(1) ?? '');
       final m = int.tryParse(hm.group(2) ?? '');
-      final suffix = hm.group(3);
+      final s = hm.group(3);
       if (h == null || m == null || m < 0 || m > 59) return null;
-      if (suffix == 'pm' && h < 12) h += 12;
-      if (suffix == 'am' && h == 12) h = 0;
+      if (s == 'pm' && h < 12) h += 12;
+      if (s == 'am' && h == 12) h = 0;
       if (h < 0 || h > 23) return null;
       return h * 60 + m;
     }
-
-    final hOnly = RegExp(r'^(\d{1,2})\s*(am|pm)\$').firstMatch(clean);
+    final hOnly = RegExp(r'^(\d{1,2})\s*(am|pm)$').firstMatch(c);
     if (hOnly != null) {
       var h = int.tryParse(hOnly.group(1) ?? '');
-      final suffix = hOnly.group(2);
+      final s = hOnly.group(2);
       if (h == null) return null;
-      if (suffix == 'pm' && h < 12) h += 12;
-      if (suffix == 'am' && h == 12) h = 0;
+      if (s == 'pm' && h < 12) h += 12;
+      if (s == 'am' && h == 12) h = 0;
       if (h < 0 || h > 23) return null;
       return h * 60;
     }
-
     return null;
   }
 
   static String? _suffixOf(String token) {
-    final clean = _cleanTimeText(token);
-    if (clean.endsWith('am')) return 'am';
-    if (clean.endsWith('pm')) return 'pm';
+    final c = _cleanTimeText(token);
+    if (c.endsWith('am')) return 'am';
+    if (c.endsWith('pm')) return 'pm';
     return null;
   }
 
   static String _formatMinutes(int total) {
-    var safe = total;
-    if (safe < 0) safe = 0;
-    if (safe > 23 * 60 + 59) safe = 23 * 60 + 59;
-    final h = safe ~/ 60;
-    final m = safe % 60;
-    return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+    final safe = total < 0 ? 0 : (total > 1439 ? 1439 : total);
+    return [
+      (safe ~/ 60).toString().padLeft(2, '0'),
+      (safe % 60).toString().padLeft(2, '0'),
+    ].join(':');
   }
 
   static String? _normalizeTime(String raw) {
     final mins = _rawHourMinute(raw);
-    if (mins == null) return null;
-    return _formatMinutes(mins);
+    return mins == null ? null : _formatMinutes(mins);
   }
 
   static _TimePair? _parseTimeRange(String raw) {
-    final clean =
-        _cleanTimeText(raw).replaceAll(RegExp(r'\b(to|till|until)\b'), ' - ');
-    if (clean.isEmpty) return null;
-
-    final pieces = clean.split(RegExp(r'\s*[-–—]\s*'));
+    final c = _cleanTimeText(raw).replaceAll(RegExp(r'\b(to|till|until)\b'), ' - ');
+    if (c.isEmpty) return null;
+    final pieces = c.split(RegExp(r'\s*[-–—]\s*'));
     if (pieces.length >= 2) {
-      final startToken = pieces[0].trim();
-      final endToken = pieces[1].trim();
-      final startSuffix = _suffixOf(startToken);
-      final endSuffix = _suffixOf(endToken);
-
-      var startMin = _rawHourMinute(startToken);
-      var endMin = _rawHourMinute(endToken);
-      if (startMin == null) return null;
-      if (endMin == null) {
-        return _TimePair(
-          _formatMinutes(startMin),
-          _formatMinutes(startMin + 60),
-        );
+      final st = pieces[0].trim();
+      final et = pieces[1].trim();
+      final sSuf = _suffixOf(st);
+      final eSuf = _suffixOf(et);
+      var sMin = _rawHourMinute(st);
+      var eMin = _rawHourMinute(et);
+      if (sMin == null) return null;
+      if (eMin == null) return _TimePair(_formatMinutes(sMin), _formatMinutes(sMin + 60));
+      if (sSuf == null && eSuf == 'pm' && (sMin ~/ 60) < 12 && (sMin + 720) < eMin) {
+        sMin += 720;
       }
-
-      // Propagate AM/PM when only the end time has a suffix (e.g., 1:45-3:45PM or 11:15-12:15PM)
-      if (startSuffix == null && endSuffix == 'pm') {
-        final startHour = startMin ~/ 60;
-        if (startHour < 12) {
-          final asPm = startMin + 12 * 60;
-          if (asPm < endMin) {
-            startMin = asPm;
-          }
-        }
+      if (eMin <= sMin && eSuf == null) {
+        final eHr = eMin ~/ 60;
+        if (eHr >= 1 && eHr <= 11) eMin += 720;
       }
-
-      // Afternoon wrap without suffixes (e.g., 12:15-01:15 -> 12:15-13:15)
-      if (endMin <= startMin && endSuffix == null) {
-        final endHour = endMin ~/ 60;
-        if (endHour >= 1 && endHour <= 11) {
-          endMin += 12 * 60;
-        }
-      }
-
-      if (endMin <= startMin) {
-        endMin = startMin + 60;
-      }
-      return _TimePair(_formatMinutes(startMin), _formatMinutes(endMin));
+      if (eMin <= sMin) eMin = sMin + 60;
+      return _TimePair(_formatMinutes(sMin), _formatMinutes(eMin));
     }
-
-    final single = _rawHourMinute(clean);
-    if (single == null) return null;
-    return _TimePair(_formatMinutes(single), _formatMinutes(single + 60));
+    final single = _rawHourMinute(c);
+    return single == null ? null : _TimePair(_formatMinutes(single), _formatMinutes(single + 60));
   }
 
   static _TimePair? _extractTimePair(RawMap map, String contextTimeRange) {
-    final startRaw = (map['start_time'] ??
-            map['start'] ??
-            map['from'] ??
-            map['begin'] ??
-            '')
-        .toString()
-        .trim();
-    final endRaw = (map['end_time'] ??
-            map['end'] ??
-            map['to'] ??
-            map['finish'] ??
-            '')
-        .toString()
-        .trim();
-    final combinedRaw = (map['time'] ??
-            map['time_slot'] ??
-            map['slot'] ??
-            map['timing'] ??
-            contextTimeRange)
-        .toString()
-        .trim();
-
+    final startRaw = (map['start_time'] ?? map['start'] ?? map['from'] ?? map['begin'] ?? '').toString().trim();
+    final endRaw = (map['end_time'] ?? map['end'] ?? map['to'] ?? map['finish'] ?? '').toString().trim();
+    final combinedRaw = (map['time'] ?? map['time_slot'] ?? map['slot'] ?? map['timing'] ?? contextTimeRange).toString().trim();
     if (startRaw.isNotEmpty) {
       if (endRaw.isNotEmpty) {
-        final startNorm = _normalizeTime(startRaw);
-        final endNorm = _normalizeTime(endRaw);
-        if (startNorm != null && endNorm != null) {
-          final startRange = _parseTimeRange('$startNorm -$endNorm');
-          if (startRange != null) return startRange;
+        final sn = _normalizeTime(startRaw);
+        final en = _normalizeTime(endRaw);
+        if (sn != null && en != null) {
+          final pair = _parseTimeRange([sn, en].join(' - '));
+          if (pair != null) return pair;
         }
-        return _parseTimeRange('$startRaw -$endRaw');
+        return _parseTimeRange([startRaw, endRaw].join(' - '));
       }
       return _parseTimeRange(startRaw);
     }
-
-    if (combinedRaw.isNotEmpty) {
-      return _parseTimeRange(combinedRaw);
-    }
-    return null;
+    return combinedRaw.isEmpty ? null : _parseTimeRange(combinedRaw);
   }
 
   static bool _isValidSubjectName(String raw) {
-    final clean = raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-    if (_skipSubjectValues.contains(clean)) return false;
-    if (clean.contains('tea break') ||
-        clean.contains('lunch break') ||
-        clean.contains('short break') ||
-        clean == 'recess') {
-      return false;
-    }
-    return true;
+    final c = raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    if (_skipSubjectValues.contains(c)) return false;
+    return !(c.contains('tea break') || c.contains('lunch break') || c.contains('short break') || c == 'recess');
   }
 
   static String _readSubjectName(RawMap map) {
-    return (map['subject_name'] ??
-            map['subject'] ??
-            map['course_name'] ??
-            map['course'] ??
-            map['paper_name'] ??
-            map['paper'] ??
-            map['title'] ??
-            map['name'] ??
-            '')
+    return (map['subject_name'] ?? map['subject'] ?? map['course_name'] ??
+            map['course'] ?? map['paper_name'] ?? map['paper'] ?? map['title'] ?? map['name'] ?? '')
         .toString()
         .trim();
   }
 
   static bool _isExamSectionKey(String rawKey) {
-    final clean = rawKey.trim().toLowerCase().replaceAll('_', ' ');
+    final c = rawKey.trim().toLowerCase().replaceAll('_', ' ');
     return RegExp(
-      r'^(mse|ese|ut|ia|iat|tt|ca|mid\s*sem|mid\s*term|end\s*sem|unit\s*test|term\s*test|prelim|internal|external|exam|test|round)\s*[-–]?\s*(i|ii|iii|iv|1|2|3|4|a|b)?\$',
-    ).hasMatch(clean);
+      r'^(mse|ese|ut|ia|iat|tt|ca|mid\s*sem|mid\s*term|end\s*sem|unit\s*test|term\s*test|prelim|internal|external|exam|test|round)\s*[-–]?\s*(i|ii|iii|iv|1|2|3|4|a|b)?$',
+    ).hasMatch(c);
   }
 
-  static bool _isWrapperKey(String rawKey) {
-    final clean = rawKey.trim().toLowerCase().replaceAll(' ', '_');
-    return _wrapperKeys.contains(clean);
-  }
+  static bool _isWrapperKey(String k) => _wrapperKeys.contains(k.trim().toLowerCase().replaceAll(' ', '_'));
 
   static bool _isMetadataKey(String rawKey) {
-    final clean = rawKey.trim().toLowerCase();
-    return clean == 'type' ||
-        clean == 'version' ||
-        clean == 'exported_at' ||
-        clean == 'college' ||
-        clean == 'department' ||
-        clean == 'semester' ||
-        clean == 'sem' ||
-        clean == 'year' ||
-        clean == 'academic_year' ||
-        clean == 'scheme' ||
-        clean == 'division' ||
-        clean == 'branch' ||
-        clean == 'batch' ||
-        clean == 'block' ||
-        clean == 'room' ||
-        clean == 'note' ||
-        clean == 'notes' ||
-        clean == 'w_e_f' ||
-        clean == 'wef' ||
-        clean == 'effective_from';
+    const meta = {
+      'type', 'version', 'exported_at', 'college', 'department', 'semester',
+      'sem', 'year', 'academic_year', 'scheme', 'division', 'branch', 'batch',
+      'block', 'room', 'note', 'notes', 'w_e_f', 'wef', 'effective_from',
+    };
+    return meta.contains(rawKey.trim().toLowerCase());
   }
 
   static bool _looksLikeGroupMap(RawMap map) {
     if (map.length < 2) return false;
-    var candidateCount = 0;
-
+    var count = 0;
     for (final entry in map.entries) {
-      final key = entry.key.toString().trim();
-      final val = entry.value;
-      if (val is! Map && val is! List) continue;
-      if (_isWrapperKey(key) ||
-          _isMetadataKey(key) ||
-          _isExamSectionKey(key) ||
-          _normalizeDay(key) != null ||
-          _normalizeDate(key) != null) {
+      final k = entry.key.toString().trim();
+      final v = entry.value;
+      if (v is! Map && v is! List) continue;
+      if (_isWrapperKey(k) || _isMetadataKey(k) || _isExamSectionKey(k) ||
+          _normalizeDay(k) != null || _normalizeDate(k) != null) {
         return false;
       }
-      candidateCount++;
+      count++;
     }
-    return candidateCount >= 2;
+    return count >= 2;
   }
 
   static void _collectEntries(
@@ -666,309 +452,181 @@ First decide which type of image this is:
   }) {
     if (node is List) {
       for (final item in node) {
-        _collectEntries(
-          item,
-          out: out,
-          contextDay: contextDay,
-          contextDate: contextDate,
-          contextExamName: contextExamName,
-          contextTimeRange: contextTimeRange,
-        );
+        _collectEntries(item, out: out, contextDay: contextDay, contextDate: contextDate,
+            contextExamName: contextExamName, contextTimeRange: contextTimeRange);
       }
       return;
     }
-
     if (node is! Map) return;
 
-    final rawDay = (node['day'] ??
-            node['day_of_week'] ??
-            node['weekday'] ??
-            '')
-        .toString();
-    final dayHere = _normalizeDay(rawDay) ?? contextDay;
+    final dayHere = _normalizeDay((node['day'] ?? node['day_of_week'] ?? node['weekday'] ?? '').toString()) ?? contextDay;
+    final dateHere = _normalizeDate((node['date'] ?? node['exam_date'] ?? node['day_date'] ?? '').toString()) ?? contextDate;
+    final rawExam = (node['exam_name'] ?? node['exam_type'] ?? node['round'] ?? node['test_name'] ?? '').toString().trim();
+    final examHere = rawExam.isNotEmpty ? rawExam : contextExamName;
 
-    final rawDate =
-        (node['date'] ?? node['exam_date'] ?? node['day_date'] ?? '')
-            .toString();
-    final dateHere = _normalizeDate(rawDate) ?? contextDate;
-
-    final rawExamName = (node['exam_name'] ??
-            node['exam_type'] ??
-            node['round'] ??
-            node['test_name'] ??
-            '')
-        .toString()
-        .trim();
-    final examNameHere = rawExamName.isNotEmpty ? rawExamName : contextExamName;
-
-    final hasNestedCollection = node.values.any((v) => v is List || v is Map);
+    final hasNested = node.values.any((v) => v is List || v is Map);
     final subjectRaw = _readSubjectName(node);
 
-    if (!hasNestedCollection && subjectRaw.isNotEmpty) {
+    if (!hasNested && subjectRaw.isNotEmpty) {
       if (!_isValidSubjectName(subjectRaw)) return;
-
       var cleanSubject = subjectRaw;
       String? embeddedTime;
-      final bracketMatch = RegExp(
-        r'\(([^)]*\d{1,2}[:.]\d{2}[^)]*)\)',
-      ).firstMatch(cleanSubject);
-      if (bracketMatch != null) {
-        embeddedTime = bracketMatch.group(1);
-        cleanSubject = cleanSubject
-            .replaceFirst(bracketMatch.group(0) ?? '', '')
-            .trim();
+      final bm = RegExp(r'\(([^)]*\d{1,2}[:.]\d{2}[^)]*)\)').firstMatch(cleanSubject);
+      if (bm != null) {
+        embeddedTime = bm.group(1);
+        cleanSubject = cleanSubject.replaceFirst(bm.group(0) ?? '', '').trim();
       }
       if (!_isValidSubjectName(cleanSubject)) return;
-
-      final timePair = (embeddedTime != null
-              ? _parseTimeRange(embeddedTime)
-              : null) ??
+      final pair = (embeddedTime != null ? _parseTimeRange(embeddedTime) : null) ??
           _extractTimePair(node, contextTimeRange);
-
       if (dateHere.isNotEmpty) {
-        final pair = timePair ?? const _TimePair('09:00', '10:00');
-        out.examRows.add(
-          ExamSeedRow(
-            examName: examNameHere,
-            date: dateHere,
-            subjectName: cleanSubject,
-            startTime: pair.start,
-            endTime: pair.end,
-          ),
-        );
-        return;
-      }
-
-      if (dayHere.isNotEmpty && timePair != null) {
-        out.weeklySlots.add(
-          TimetableSlot(
-            dayOfWeek: dayHere,
-            subjectCode: '',
-            subjectName: cleanSubject,
-            startTime: timePair.start,
-            endTime: timePair.end,
-            isExtra: false,
-            isActive: true,
-          ),
-        );
-        return;
+        final p = pair ?? const _TimePair('09:00', '10:00');
+        out.examRows.add(ExamSeedRow(
+          examName: examHere, date: dateHere, subjectName: cleanSubject,
+          startTime: p.start, endTime: p.end,
+        ));
+      } else if (dayHere.isNotEmpty && pair != null) {
+        out.weeklySlots.add(TimetableSlot(
+          dayOfWeek: dayHere, subjectCode: '', subjectName: cleanSubject,
+          startTime: pair.start, endTime: pair.end, isExtra: false, isActive: true,
+        ));
       }
       return;
     }
 
-    final timeHere = (node['time'] ?? node['time_slot'] ?? node['timing'] ?? '')
-        .toString()
-        .trim();
+    final timeHere = (node['time'] ?? node['time_slot'] ?? node['timing'] ?? '').toString().trim();
     final nextTime = timeHere.isNotEmpty ? timeHere : contextTimeRange;
-
     for (final entry in node.entries) {
-      final key = entry.key.toString().trim();
-      final val = entry.value;
-      if (val is! List && val is! Map) continue;
-
-      final keyDay = _normalizeDay(key);
-      final keyDate = _normalizeDate(key);
-      final keyExam = _isExamSectionKey(key) ? key : '';
-      final keyTime = _parseTimeRange(key) != null ? key : '';
-
+      final k = entry.key.toString().trim();
+      final v = entry.value;
+      if (v is! List && v is! Map) continue;
       _collectEntries(
-        val,
-        out: out,
-        contextDay: keyDay ?? dayHere,
-        contextDate: keyDate ?? dateHere,
-        contextExamName: keyExam.isNotEmpty ? keyExam : examNameHere,
-        contextTimeRange: keyTime.isNotEmpty ? keyTime : nextTime,
+        v, out: out,
+        contextDay: _normalizeDay(k) ?? dayHere,
+        contextDate: _normalizeDate(k) ?? dateHere,
+        contextExamName: _isExamSectionKey(k) ? k : examHere,
+        contextTimeRange: _parseTimeRange(k) != null ? k : nextTime,
       );
     }
   }
 
   static _CollectedEntries _dedupeAndSort(_CollectedEntries raw) {
     final clean = _CollectedEntries();
-
-    final StringSet seenWeekly = {};
-    for (final slot in raw.weeklySlots) {
-      final key =
-          '${slot.dayOfWeek.toLowerCase()}\vert{}${slot.subjectName.trim().toLowerCase()}|${slot.startTime}\vert{}${slot.endTime}';
-      if (seenWeekly.contains(key)) continue;
-      seenWeekly.add(key);
-      clean.weeklySlots.add(slot);
+    final StringSet seenW = {};
+    for (final s in raw.weeklySlots) {
+      final k = [s.dayOfWeek.toLowerCase(), s.subjectName.trim().toLowerCase(), s.startTime, s.endTime].join('|');
+      if (seenW.add(k)) clean.weeklySlots.add(s);
     }
     clean.weeklySlots.sort((a, b) {
-      final dayA = _weekDays.indexOf(a.dayOfWeek);
-      final dayB = _weekDays.indexOf(b.dayOfWeek);
-      if (dayA != dayB) return dayA.compareTo(dayB);
-      return a.startTime.compareTo(b.startTime);
+      final d = _weekDays.indexOf(a.dayOfWeek).compareTo(_weekDays.indexOf(b.dayOfWeek));
+      return d != 0 ? d : a.startTime.compareTo(b.startTime);
     });
-
-    final StringSet seenExams = {};
-    for (final exam in raw.examRows) {
-      final key =
-          '\${exam.examName.trim().toLowerCase()}|${exam.date}\vert{}${exam.subjectName.trim().toLowerCase()}|${exam.startTime}\vert{}${exam.endTime}';
-      if (seenExams.contains(key)) continue;
-      seenExams.add(key);
-      clean.examRows.add(exam);
+    final StringSet seenE = {};
+    for (final e in raw.examRows) {
+      final k = [e.examName.trim().toLowerCase(), e.date, e.subjectName.trim().toLowerCase(), e.startTime, e.endTime].join('|');
+      if (seenE.add(k)) clean.examRows.add(e);
     }
     clean.examRows.sort((a, b) {
       final d = a.date.compareTo(b.date);
-      if (d != 0) return d;
-      return a.startTime.compareTo(b.startTime);
+      return d != 0 ? d : a.startTime.compareTo(b.startTime);
     });
-
     return clean;
   }
 
-  static ImportKind? _decideKind(
-    String explicitType,
-    _CollectedEntries entries,
-  ) {
-    if (explicitType == 'exam_timetable' && entries.examRows.isNotEmpty) {
-      return ImportKind.examTimetable;
-    }
-    if (explicitType == 'weekly_timetable' && entries.weeklySlots.isNotEmpty) {
-      return ImportKind.weeklyTimetable;
-    }
-    if (entries.examRows.isNotEmpty && entries.weeklySlots.isEmpty) {
-      return ImportKind.examTimetable;
-    }
-    if (entries.weeklySlots.isNotEmpty && entries.examRows.isEmpty) {
-      return ImportKind.weeklyTimetable;
-    }
-    if (entries.examRows.isNotEmpty || entries.weeklySlots.isNotEmpty) {
-      return entries.examRows.length >= entries.weeklySlots.length
-          ? ImportKind.examTimetable
-          : ImportKind.weeklyTimetable;
+  static ImportKind? _decideKind(String explicitType, _CollectedEntries e) {
+    if (explicitType == 'exam_timetable' && e.examRows.isNotEmpty) return ImportKind.examTimetable;
+    if (explicitType == 'weekly_timetable' && e.weeklySlots.isNotEmpty) return ImportKind.weeklyTimetable;
+    if (e.examRows.isNotEmpty && e.weeklySlots.isEmpty) return ImportKind.examTimetable;
+    if (e.weeklySlots.isNotEmpty && e.examRows.isEmpty) return ImportKind.weeklyTimetable;
+    if (e.examRows.isNotEmpty || e.weeklySlots.isNotEmpty) {
+      return e.examRows.length >= e.weeklySlots.length ? ImportKind.examTimetable : ImportKind.weeklyTimetable;
     }
     return null;
   }
 
-  static GroupOptionList _findMultiGroupOptions(
-    RawMap map, {
-    required String explicitType,
-  }) {
+  static GroupOptionList _findMultiGroupOptions(RawMap map, {required String explicitType}) {
     if (_looksLikeGroupMap(map)) {
       final GroupOptionList options = [];
       for (final entry in map.entries) {
-        final key = entry.key.toString().trim();
-        final val = entry.value;
-        if (val is! Map && val is! List) continue;
-        if (_isMetadataKey(key) || _isWrapperKey(key)) continue;
-
-        final collected = _CollectedEntries();
-        _collectEntries(val, out: collected);
-        final cleaned = _dedupeAndSort(collected);
+        final k = entry.key.toString().trim();
+        final v = entry.value;
+        if (v is! Map && v is! List) continue;
+        if (_isMetadataKey(k) || _isWrapperKey(k)) continue;
+        final col = _CollectedEntries();
+        _collectEntries(v, out: col);
+        final cleaned = _dedupeAndSort(col);
         if (cleaned.totalCount == 0) continue;
-
-        final pickedKind = _decideKind(explicitType, cleaned);
-        if (pickedKind == ImportKind.examTimetable) {
-          options.add(
-            ImportGroupOption(label: key, examRows: cleaned.examRows),
-          );
-        } else if (pickedKind == ImportKind.weeklyTimetable) {
-          options.add(
-            ImportGroupOption(label: key, weeklySlots: cleaned.weeklySlots),
-          );
+        final picked = _decideKind(explicitType, cleaned);
+        if (picked == ImportKind.examTimetable) {
+          options.add(ImportGroupOption(label: k, examRows: cleaned.examRows));
+        } else if (picked == ImportKind.weeklyTimetable) {
+          options.add(ImportGroupOption(label: k, weeklySlots: cleaned.weeklySlots));
         }
       }
       if (options.length >= 2) return options;
     }
-
     for (final entry in map.entries) {
-      final key = entry.key.toString().trim();
-      final val = entry.value;
-      if (val is Map && _isWrapperKey(key)) {
-        final nested = _findMultiGroupOptions(val, explicitType: explicitType);
+      final k = entry.key.toString().trim();
+      final v = entry.value;
+      if (v is Map && _isWrapperKey(k)) {
+        final nested = _findMultiGroupOptions(v, explicitType: explicitType);
         if (nested.length >= 2) return nested;
       }
     }
-
     return const [];
   }
 
   static ParsedImportResult parseJsonInput(String rawInput) {
-    final trimmed = rawInput.trim();
-    if (trimmed.isEmpty) {
-      return const ParsedImportResult(
-        errorMessage: 'Paste a JSON file first.',
-      );
+    if (rawInput.trim().isEmpty) {
+      return const ParsedImportResult(errorMessage: 'Paste a JSON file first.');
     }
-
-    final decoded = _safeJsonDecode(trimmed);
+    final decoded = _safeJsonDecode(rawInput);
     if (decoded == null) {
       return const ParsedImportResult(
-        errorMessage:
-            'Could not read JSON. Make sure you copied the FULL output from Gemini (from the first "{" to the last "}").',
+        errorMessage: 'Could not read JSON. Make sure you copied the FULL output from Gemini (from the first "{" to the last "}").',
       );
     }
-
     var explicitType = '';
     if (decoded is Map) {
       explicitType = (decoded['type'] ?? '').toString().trim().toLowerCase();
-
-      if (explicitType == 'study_tracker_backup' ||
-          (decoded.containsKey('tables') && decoded['tables'] is Map)) {
+      if (explicitType == 'study_tracker_backup' || (decoded.containsKey('tables') && decoded['tables'] is Map)) {
         return _parseBackupObject(decoded);
       }
-
-      final groupOptions =
-          _findMultiGroupOptions(decoded, explicitType: explicitType);
-      if (groupOptions.length >= 2) {
-        final firstKind = groupOptions.first.examRows.isNotEmpty
-            ? ImportKind.examTimetable
-            : ImportKind.weeklyTimetable;
+      final groups = _findMultiGroupOptions(decoded, explicitType: explicitType);
+      if (groups.length >= 2) {
         return ParsedImportResult(
-          kind: firstKind,
-          groupOptions: groupOptions,
+          kind: groups.first.examRows.isNotEmpty ? ImportKind.examTimetable : ImportKind.weeklyTimetable,
+          groupOptions: groups,
         );
       }
     }
-
-    final rawEntries = _CollectedEntries();
-    _collectEntries(decoded, out: rawEntries);
-    final entries = _dedupeAndSort(rawEntries);
+    final raw = _CollectedEntries();
+    _collectEntries(decoded, out: raw);
+    final entries = _dedupeAndSort(raw);
     final kind = _decideKind(explicitType, entries);
-
     if (kind == ImportKind.examTimetable) {
-      return ParsedImportResult(
-        kind: ImportKind.examTimetable,
-        examRows: entries.examRows,
-      );
+      return ParsedImportResult(kind: ImportKind.examTimetable, examRows: entries.examRows);
     }
     if (kind == ImportKind.weeklyTimetable) {
-      return ParsedImportResult(
-        kind: ImportKind.weeklyTimetable,
-        weeklySlots: entries.weeklySlots,
-      );
+      return ParsedImportResult(kind: ImportKind.weeklyTimetable, weeklySlots: entries.weeklySlots);
     }
-
     return const ParsedImportResult(
-      errorMessage:
-          'No valid lectures or exams found in this JSON. Use "Copy Prompt for Gemini" and paste the full output.',
+      errorMessage: 'No valid lectures or exams found in this JSON. Use "Copy Prompt for Gemini" and paste the full output.',
     );
   }
 
   static ParsedImportResult _parseBackupObject(RawMap rawMap) {
     final rawTables = rawMap['tables'];
     if (rawTables is! Map) {
-      return const ParsedImportResult(
-        errorMessage: 'Backup JSON is missing the "tables" data.',
-      );
+      return const ParsedImportResult(errorMessage: 'Backup JSON is missing the "tables" data.');
     }
-
     final JsonMap cleanTables = {};
-    rawTables.forEach((key, value) {
-      cleanTables[key.toString()] = value;
-    });
-
+    rawTables.forEach((key, value) { cleanTables[key.toString()] = value; });
     final JsonMap cleanProfile = {};
     final rawProfile = rawMap['profile'];
     if (rawProfile is Map) {
-      rawProfile.forEach((key, value) {
-        cleanProfile[key.toString()] = value;
-      });
+      rawProfile.forEach((key, value) { cleanProfile[key.toString()] = value; });
     }
-
-    final exportedAt = (rawMap['exported_at'] ?? '').toString();
-
     return ParsedImportResult(
       kind: ImportKind.fullBackup,
       backupData: ParsedBackupData(
@@ -980,38 +638,29 @@ First decide which type of image this is:
         syllabusCount: _listLength(cleanTables['syllabus_items']),
         taskCount: _listLength(cleanTables['tasks']),
         focusCount: _listLength(cleanTables['focus_sessions']),
-        exportedAt: exportedAt,
+        exportedAt: (rawMap['exported_at'] ?? '').toString(),
       ),
     );
   }
 
-  static int _listLength(dynamic raw) {
-    return raw is List ? raw.length : 0;
-  }
+  static int _listLength(dynamic raw) => raw is List ? raw.length : 0;
 
   static Future<String> exportWeeklyTimetableJson() async {
     final slots = await DatabaseHelper.instance.getAllActiveRegularSlots();
     slots.sort((a, b) {
-      final dayA = _weekDays.indexOf(a.dayOfWeek);
-      final dayB = _weekDays.indexOf(b.dayOfWeek);
-      if (dayA != dayB) return dayA.compareTo(dayB);
-      return a.startTime.compareTo(b.startTime);
+      final d = _weekDays.indexOf(a.dayOfWeek).compareTo(_weekDays.indexOf(b.dayOfWeek));
+      return d != 0 ? d : a.startTime.compareTo(b.startTime);
     });
-
-    final lecturesList = slots.map((slot) {
-      return {
-        'day': slot.dayOfWeek,
-        'subject_name': slot.subjectName,
-        'start_time': slot.startTime,
-        'end_time': slot.endTime,
-      };
-    }).toList();
-
     final payload = {
       'type': 'weekly_timetable',
       'version': 1,
       'exported_at': DateTime.now().toIso8601String(),
-      'lectures': lecturesList,
+      'lectures': slots.map((s) => {
+        'day': s.dayOfWeek,
+        'subject_name': s.subjectName,
+        'start_time': s.startTime,
+        'end_time': s.endTime,
+      }).toList(),
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
@@ -1019,7 +668,6 @@ First decide which type of image this is:
   static Future<String> exportFullBackupJson() async {
     final prefs = await SharedPreferences.getInstance();
     final tables = await DatabaseHelper.instance.exportFullDatabaseMap();
-
     final payload = {
       'type': 'study_tracker_backup',
       'app': 'Study Tracker',
@@ -1035,3 +683,58 @@ First decide which type of image this is:
         'notifications_enabled': prefs.getBool('notifications_enabled') ?? true,
       },
       'tables': tables,
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  static int _readInt(dynamic v, int fallback) {
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    if (v is String) return int.tryParse(v) ?? fallback;
+    return fallback;
+  }
+
+  static bool _readBool(dynamic v, bool fallback) {
+    if (v is bool) return v;
+    if (v is int) return v != 0;
+    if (v is String) return v.toLowerCase() == 'true';
+    return fallback;
+  }
+
+  static Future<RestoredProfileValues> applyFullBackup(ParsedBackupData backup) async {
+    await DatabaseHelper.instance.restoreFullDatabaseMap(backup.tables);
+    final prefs = await SharedPreferences.getInstance();
+    final p = backup.profile;
+    final userName = (p['user_name'] ?? prefs.getString('user_name') ?? '').toString();
+    final greetingPrefix = (p['greeting_prefix'] ?? prefs.getString('greeting_prefix') ?? '').toString();
+    var semester = _readInt(p['semester'], prefs.getInt('semester') ?? 1);
+    if (semester < 1) semester = 1;
+    if (semester > 8) semester = 8;
+    final isDarkMode = _readBool(p['is_dark_mode'], prefs.getBool('is_dark_mode') ?? false);
+    final setupDone = _readBool(p['profile_setup_done'], userName.trim().isNotEmpty || (prefs.getBool('profile_setup_done') ?? false));
+    var reminderDays = _readInt(p['reminder_days_before'], prefs.getInt('reminder_days_before') ?? 3);
+    if (reminderDays < 1) reminderDays = 1;
+    if (reminderDays > 5) reminderDays = 5;
+    final notificationsEnabled = _readBool(p['notifications_enabled'], prefs.getBool('notifications_enabled') ?? true);
+
+    await prefs.setBool('profile_setup_done', setupDone);
+    await prefs.setString('user_name', userName);
+    await prefs.setString('greeting_prefix', greetingPrefix);
+    await prefs.setInt('semester', semester);
+    await prefs.setBool('is_dark_mode', isDarkMode);
+    await prefs.setInt('reminder_days_before', reminderDays);
+    await prefs.setBool('notifications_enabled', notificationsEnabled);
+
+    final tasks = await DatabaseHelper.instance.getAllTasks();
+    await NotificationService.instance.rescheduleAllTasks(tasks);
+
+    return RestoredProfileValues(
+      userName: userName,
+      greetingPrefix: greetingPrefix,
+      semester: semester,
+      isDarkMode: isDarkMode,
+      profileSetupDone: setupDone,
+    );
+  }
+}
+// END OF FILE: import_export_service.dart
