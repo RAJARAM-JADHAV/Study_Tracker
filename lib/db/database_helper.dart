@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 import '../models/study_models.dart';
 
 typedef SlotStatusMap = Map<int, String>;
+typedef OverrideMap = Map<int, LectureOverride>;
 
 class DatabaseHelper {
   DatabaseHelper._internal();
@@ -26,19 +27,29 @@ class DatabaseHelper {
 
     return openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: (Database db, int version) async {
         await db.execute('''
           CREATE TABLE timetable_slots (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             day_of_week TEXT NOT NULL,
-            subject_code TEXT NOT NULL,
+            subject_code TEXT NOT NULL DEFAULT '',
             subject_name TEXT NOT NULL,
             start_time TEXT NOT NULL,
             end_time TEXT NOT NULL,
             is_extra INTEGER NOT NULL DEFAULT 0,
             extra_date TEXT,
             is_active INTEGER NOT NULL DEFAULT 1
+          )
+        ''');
+
+        await db.execute('''
+          CREATE TABLE lecture_overrides (
+            slot_id INTEGER NOT NULL,
+            date TEXT NOT NULL,
+            subject_code TEXT NOT NULL DEFAULT '',
+            subject_name TEXT NOT NULL,
+            PRIMARY KEY (slot_id, date)
           )
         ''');
 
@@ -172,7 +183,19 @@ class DatabaseHelper {
               subject_name = COALESCE((SELECT subject_name FROM timetable_slots WHERE timetable_slots.id = attendance_records.slot_id), ''),
               start_time = COALESCE((SELECT start_time FROM timetable_slots WHERE timetable_slots.id = attendance_records.slot_id), ''),
               end_time = COALESCE((SELECT end_time FROM timetable_slots WHERE timetable_slots.id = attendance_records.slot_id), '')
-            WHERE subject_code = ''
+            WHERE subject_code = '' AND subject_name = ''
+          ''');
+        }
+
+        if (oldVersion < 3) {
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS lecture_overrides (
+              slot_id INTEGER NOT NULL,
+              date TEXT NOT NULL,
+              subject_code TEXT NOT NULL DEFAULT '',
+              subject_name TEXT NOT NULL,
+              PRIMARY KEY (slot_id, date)
+            )
           ''');
         }
       },
@@ -281,6 +304,11 @@ class DatabaseHelper {
         whereArgs: [slotId, date],
       );
       await txn.delete(
+        'lecture_overrides',
+        where: 'slot_id = ? AND date = ?',
+        whereArgs: [slotId, date],
+      );
+      await txn.delete(
         'timetable_slots',
         where: 'id = ? AND is_extra = 1',
         whereArgs: [slotId],
@@ -291,46 +319,168 @@ class DatabaseHelper {
     }
   }
 
+  // ---- One-Day Substitute Lecture Overrides (Timetable stays safe) ----
+  Future<OverrideMap> getOverridesForDate(String date) async {
+    final db = await database;
+    final rows = await db.query(
+      'lecture_overrides',
+      where: 'date = ?',
+      whereArgs: [date],
+    );
+    final OverrideMap result = {};
+    for (final row in rows) {
+      final item = LectureOverride.fromMap(row);
+      result[item.slotId] = item;
+    }
+    return result;
+  }
+
+  Future<void> setLectureOverride({
+    required int slotId,
+    required String date,
+    required String subjectName,
+    String subjectCode = '',
+  }) async {
+    final db = await database;
+    final cleanName = subjectName.trim();
+    final cleanCode = subjectCode.trim().toUpperCase();
+
+    await db.transaction((txn) async {
+      await txn.insert(
+        'lecture_overrides',
+        {
+          'slot_id': slotId,
+          'date': date,
+          'subject_code': cleanCode,
+          'subject_name': cleanName,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+
+      // If attendance was already marked for this slot today, update it to the substitute subject
+      await txn.update(
+        'attendance_records',
+        {
+          'subject_code': cleanCode,
+          'subject_name': cleanName,
+        },
+        where: 'slot_id = ? AND date = ?',
+        whereArgs: [slotId, date],
+      );
+    });
+
+    if (date.length >= 7) {
+      await refreshMonthlyReport(date.substring(0, 7));
+    }
+  }
+
+  Future<void> clearLectureOverride({
+    required int slotId,
+    required String date,
+  }) async {
+    final db = await database;
+
+    await db.transaction((txn) async {
+      await txn.delete(
+        'lecture_overrides',
+        where: 'slot_id = ? AND date = ?',
+        whereArgs: [slotId, date],
+      );
+
+      final slotRows = await txn.query(
+        'timetable_slots',
+        where: 'id = ?',
+        whereArgs: [slotId],
+        limit: 1,
+      );
+      if (slotRows.isNotEmpty) {
+        final slot = slotRows.first;
+        final originalCode = (slot['subject_code'] as String? ?? '').trim();
+        final originalName = (slot['subject_name'] as String? ?? '').trim();
+        await txn.update(
+          'attendance_records',
+          {
+            'subject_code': originalCode,
+            'subject_name': originalName,
+          },
+          where: 'slot_id = ? AND date = ?',
+          whereArgs: [slotId, date],
+        );
+      }
+    });
+
+    if (date.length >= 7) {
+      await refreshMonthlyReport(date.substring(0, 7));
+    }
+  }
+
+  // ---- Unique Subject Names for Quick-Pick Chips ----
   Future<List<SubjectAttendanceStat>> getKnownSubjects() async {
     final db = await database;
-    final Map<String, SubjectAttendanceStat> byCode = {};
+    final Map<String, SubjectAttendanceStat> byName = {};
 
-    final slotRows = await db.query(
-      'timetable_slots',
-      columns: ['subject_code', 'subject_name'],
-    );
-    for (final row in slotRows) {
-      final code = (row['subject_code'] as String? ?? '').trim().toUpperCase();
-      final name = (row['subject_name'] as String? ?? '').trim();
-      if (code.isNotEmpty && name.isNotEmpty) {
-        byCode[code] = SubjectAttendanceStat(
+    void registerName(String rawName, String rawCode) {
+      final name = rawName.trim();
+      final code = rawCode.trim().toUpperCase();
+      if (name.isEmpty) return;
+      final key = name.toLowerCase();
+      final existing = byName[key];
+      if (existing == null) {
+        byName[key] = SubjectAttendanceStat(
           subjectCode: code,
           subjectName: name,
           attended: 0,
           total: 0,
         );
+      } else if (existing.subjectCode.isEmpty && code.isNotEmpty) {
+        byName[key] = SubjectAttendanceStat(
+          subjectCode: code,
+          subjectName: existing.subjectName,
+          attended: 0,
+          total: 0,
+        );
       }
+    }
+
+    final slotRows = await db.query(
+      'timetable_slots',
+      columns: ['subject_name', 'subject_code'],
+    );
+    for (final row in slotRows) {
+      registerName(
+        row['subject_name'] as String? ?? '',
+        row['subject_code'] as String? ?? '',
+      );
+    }
+
+    final overrideRows = await db.query(
+      'lecture_overrides',
+      columns: ['subject_name', 'subject_code'],
+    );
+    for (final row in overrideRows) {
+      registerName(
+        row['subject_name'] as String? ?? '',
+        row['subject_code'] as String? ?? '',
+      );
     }
 
     final attRows = await db.query(
       'attendance_records',
-      columns: ['subject_code', 'subject_name'],
+      columns: ['subject_name', 'subject_code'],
     );
     for (final row in attRows) {
-      final code = (row['subject_code'] as String? ?? '').trim().toUpperCase();
-      final name = (row['subject_name'] as String? ?? '').trim();
-      if (code.isNotEmpty && name.isNotEmpty && !byCode.containsKey(code)) {
-        byCode[code] = SubjectAttendanceStat(
-          subjectCode: code,
-          subjectName: name,
-          attended: 0,
-          total: 0,
-        );
-      }
+      registerName(
+        row['subject_name'] as String? ?? '',
+        row['subject_code'] as String? ?? '',
+      );
     }
 
-    final result = byCode.values.toList();
-    result.sort((a, b) => a.subjectName.compareTo(b.subjectName));
+    final result = byName.values.toList();
+    result.sort(
+      (a, b) => a.subjectName.toLowerCase().compareTo(
+            b.subjectName.toLowerCase(),
+          ),
+    );
     return result;
   }
 
@@ -350,7 +500,21 @@ class DatabaseHelper {
     var start = startTime ?? '';
     var end = endTime ?? '';
 
-    if (code.isEmpty || name.isEmpty) {
+    if (name.isEmpty) {
+      final ovRows = await db.query(
+        'lecture_overrides',
+        where: 'slot_id = ? AND date = ?',
+        whereArgs: [slotId, date],
+        limit: 1,
+      );
+      if (ovRows.isNotEmpty) {
+        final ov = ovRows.first;
+        name = ov['subject_name'] as String? ?? '';
+        code = ov['subject_code'] as String? ?? '';
+      }
+    }
+
+    if (name.isEmpty || start.isEmpty || end.isEmpty) {
       final slotRows = await db.query(
         'timetable_slots',
         where: 'id = ?',
@@ -359,8 +523,10 @@ class DatabaseHelper {
       );
       if (slotRows.isNotEmpty) {
         final s = slotRows.first;
-        if (code.isEmpty) code = s['subject_code'] as String? ?? '';
-        if (name.isEmpty) name = s['subject_name'] as String? ?? '';
+        if (name.isEmpty) {
+          name = s['subject_name'] as String? ?? '';
+          if (code.isEmpty) code = s['subject_code'] as String? ?? '';
+        }
         if (start.isEmpty) start = s['start_time'] as String? ?? '';
         if (end.isEmpty) end = s['end_time'] as String? ?? '';
       }
@@ -422,6 +588,7 @@ class DatabaseHelper {
   }) async {
     final db = await database;
     final slots = await getSlotsForDate(date: date, dayOfWeek: dayOfWeek);
+    final overrides = await getOverridesForDate(date);
 
     await db.transaction((txn) async {
       if (setWholeDayFlag) {
@@ -436,14 +603,18 @@ class DatabaseHelper {
       for (final slot in slots) {
         final slotId = slot.id;
         if (slotId == null) continue;
+        final ov = overrides[slotId];
+        final effectiveName = ov != null ? ov.subjectName : slot.subjectName;
+        final effectiveCode = ov != null ? ov.subjectCode : slot.subjectCode;
+
         await txn.insert(
           'attendance_records',
           {
             'slot_id': slotId,
             'date': date,
             'status': 'absent',
-            'subject_code': slot.subjectCode.trim().toUpperCase(),
-            'subject_name': slot.subjectName.trim(),
+            'subject_code': effectiveCode.trim().toUpperCase(),
+            'subject_name': effectiveName.trim(),
             'start_time': slot.startTime,
             'end_time': slot.endTime,
           },
@@ -536,7 +707,6 @@ class DatabaseHelper {
     }
   }
 
-  // Backward-compatible holiday helpers
   Future<void> setHoliday(String date, bool isHoliday) async {
     final parsed = DateTime.tryParse(date) ?? DateTime.now();
     const weekDays = [
@@ -560,7 +730,7 @@ class DatabaseHelper {
     return status == 'holiday';
   }
 
-  // ---- Attendance Math (Overall, Monthly & Per-Subject from Snapshots) ----
+  // ---- Attendance Math (Overall, Monthly & Per-Subject by Subject Name) ----
   Future<AttendanceSummary> getOverallAttendance() async {
     final db = await database;
     final rows = await db.query('attendance_records', columns: ['status']);
@@ -602,36 +772,46 @@ class DatabaseHelper {
             whereArgs: ['$yearMonth%'],
           );
 
-    final Map<String, String> names = {};
+    final Map<String, String> displayNames = {};
+    final Map<String, String> codes = {};
     final Map<String, int> attendedMap = {};
     final Map<String, int> totalMap = {};
 
     for (final row in rows) {
-      final rawCode = (row['subject_code'] as String? ?? '').trim().toUpperCase();
-      final code = rawCode.isEmpty ? 'GEN' : rawCode;
       final rawName = (row['subject_name'] as String? ?? '').trim();
-      final name = rawName.isEmpty ? code : rawName;
+      final rawCode = (row['subject_code'] as String? ?? '').trim().toUpperCase();
+      final displayName = rawName.isNotEmpty
+          ? rawName
+          : (rawCode.isNotEmpty ? rawCode : 'General');
+      final key = displayName.toLowerCase();
 
-      names[code] = name;
-      totalMap[code] = (totalMap[code] ?? 0) + 1;
+      displayNames[key] ??= displayName;
+      if ((codes[key] ?? '').isEmpty && rawCode.isNotEmpty) {
+        codes[key] = rawCode;
+      }
+      totalMap[key] = (totalMap[key] ?? 0) + 1;
       if (row['status'] == 'present') {
-        attendedMap[code] = (attendedMap[code] ?? 0) + 1;
+        attendedMap[key] = (attendedMap[key] ?? 0) + 1;
       }
     }
 
     final List<SubjectAttendanceStat> list = [];
     for (final entry in totalMap.entries) {
-      final code = entry.key;
+      final key = entry.key;
       list.add(
         SubjectAttendanceStat(
-          subjectCode: code,
-          subjectName: names[code] ?? code,
-          attended: attendedMap[code] ?? 0,
+          subjectCode: codes[key] ?? '',
+          subjectName: displayNames[key] ?? key,
+          attended: attendedMap[key] ?? 0,
           total: entry.value,
         ),
       );
     }
-    list.sort((a, b) => a.subjectName.compareTo(b.subjectName));
+    list.sort(
+      (a, b) => a.subjectName.toLowerCase().compareTo(
+            b.subjectName.toLowerCase(),
+          ),
+    );
     return list;
   }
 
@@ -697,10 +877,8 @@ class DatabaseHelper {
     final db = await database;
     final currentMonth = DateFormat('yyyy-MM').format(DateTime.now());
 
-    // Keep current month synced
     await refreshMonthlyReport(currentMonth);
 
-    // Ensure any month with stored attendance/day statuses has a report
     final months = <String>{currentMonth};
     final attMonths = await db.rawQuery(
       'SELECT DISTINCT substr(date, 1, 7) AS ym FROM attendance_records',
