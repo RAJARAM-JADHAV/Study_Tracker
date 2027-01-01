@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../screens/attendance_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/profile_setup_screen.dart';
+import '../screens/syllabus_screen.dart';
 
 class BottomNavShell extends StatefulWidget {
   final String userName;
@@ -137,10 +138,8 @@ class _BottomNavShellState extends State<BottomNavShell> {
       case 1:
         return AttendanceScreen(onOpenSettings: _openSettingsSheet);
       case 2:
-        return _PlaceholderTab(
-          icon: Icons.menu_book_outlined,
-          title: 'Syllabus & PYQ Tracker',
-          subtitle: 'Coming in Milestone 4',
+        return SyllabusScreen(
+          initialSemester: widget.semester,
           onOpenSettings: _openSettingsSheet,
         );
       case 3:
