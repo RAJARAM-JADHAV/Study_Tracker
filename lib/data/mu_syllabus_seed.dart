@@ -35,47 +35,56 @@ class MuSyllabusSeed {
         MuModuleTemplate(
           moduleName: 'Module 1: Complex Numbers',
           topics: [
-            'Expansion of sin(nθ) & cos(nθ) in multiples and powers',
-            'Powers and roots of a complex number',
+            'Review of complex numbers - Cartesian, polar, and exponential forms',
+            'De Moivre\'s theorem (statement and applications)',
+            'Expansion of sin^n(θ) and cos^n(θ) in multiples of θ',
+            'Expansion of sin(nθ) and cos(nθ) in powers of sin(θ) and cos(θ)',
+            'Powers and roots of complex numbers',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module 2: Hyperbolic Functions & Logarithms',
+          moduleName: 'Module 2: Hyperbolic Functions & Logarithm',
           topics: [
-            'Circular, hyperbolic & inverse hyperbolic functions',
-            'Separation of real and imaginary parts',
-            'Logarithm of complex numbers',
+            'Circular functions of complex numbers and hyperbolic functions',
+            'Inverse circular and inverse hyperbolic functions',
+            'Separation of real and imaginary parts of all types of functions',
+            'Logarithmic functions of complex numbers - real and imaginary parts',
           ],
         ),
         MuModuleTemplate(
           moduleName: 'Module 3: Partial Differentiation',
           topics: [
-            'First & higher order partial derivatives',
-            'Differentiation of composite functions',
-            'Euler\'s theorem on homogeneous functions',
+            'Partial derivatives of first and higher order (2 and 3 variables)',
+            'Total differentiation and composite functions (chain rule)',
+            'Homogeneous functions and Euler\'s theorem (with deductions)',
+            'Successive differentiation and Leibnitz\'s theorem (verify in PDF)',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module 4: Applications & Successive Differentiation',
+          moduleName: 'Module 4: Applications of Partial Differentiation',
           topics: [
-            'Maxima and minima of two variables',
-            'nth derivative of standard functions',
-            'Leibnitz\'s theorem',
+            'Maxima and minima of functions of two variables',
+            'Lagrange\'s method of undetermined multipliers',
+            'Jacobians - definition and basic properties (verify in PDF)',
+            'Taylor\'s and Maclaurin\'s series expansion (self-learning)',
           ],
         ),
         MuModuleTemplate(
           moduleName: 'Module 5: Matrices',
           topics: [
-            'Hermitian, skew-Hermitian, unitary & orthogonal matrices',
-            'Rank using Echelon, normal & PAQ form (3x3)',
-            'Homogeneous & non-homogeneous linear equations',
+            'Rank of a matrix - Echelon form and Normal (Canonical) form',
+            'PAQ form and inverse by elementary transformations',
+            'Homogeneous and non-homogeneous linear equations (consistency)',
+            'Linear dependence and independence of vectors',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module 6: Numerical Methods',
+          moduleName: 'Module 6: Numerical Solutions of Equations',
           topics: [
-            'Newton-Raphson & Regula-Falsi methods',
-            'Gauss-Jacobi & Gauss-Seidel iteration methods',
+            'Bisection method and Regula-Falsi (False Position) method',
+            'Newton-Raphson method',
+            'Gauss-Jacobi iteration method',
+            'Gauss-Seidel iteration method',
           ],
         ),
       ],
@@ -83,52 +92,65 @@ class MuSyllabusSeed {
     MuCourseTemplate(
       semester: 1,
       code: 'BSC102',
-      name: 'Applied Physics',
+      name: 'Engineering Physics',
       modules: [
         MuModuleTemplate(
           moduleName: 'Module 1: Quantum Physics',
           topics: [
-            'de Broglie wavelength & numericals',
-            'Heisenberg uncertainty principle',
-            'Schrödinger time-independent wave equation',
-            'Particle in a 1D rigid box',
+            'De Broglie hypothesis, matter waves, and wave packet',
+            'Phase velocity and group velocity',
+            'Heisenberg\'s uncertainty principle and applications',
+            'Wave function and its physical significance',
+            'Schrödinger\'s time-dependent and time-independent wave equations',
+            'Particle in a 1D infinite potential well and tunneling',
           ],
         ),
         MuModuleTemplate(
           moduleName: 'Module 2: Crystallography',
           topics: [
-            'Unit cell, atoms per unit cell & packing factor',
-            'Miller indices & crystal planes',
-            'Bragg\'s law & numericals',
+            'Space lattice, unit cell, lattice parameters, and Bravais lattices',
+            'Cubic systems - SC, BCC, FCC (coordination no., radius, APF)',
+            'Miller indices and crystal planes/directions',
+            'Interplanar spacing (d_hkl)',
+            'Bragg\'s law and X-ray diffraction',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module 3: Semiconductor Physics',
+          moduleName: 'Module 3: Interference & Diffraction',
           topics: [
-            'Fermi level & P-N junction diagrams',
-            'Hall voltage & Hall coefficient',
-            'Solar cell & LED working',
+            'Interference in thin films of uniform thickness',
+            'Wedge-shaped thin film',
+            'Newton\'s rings and anti-reflection coatings',
+            'Fraunhofer diffraction at a single slit',
+            'Diffraction grating and resolving power (verify in PDF)',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module 4: Interference in Thin Film',
+          moduleName: 'Module 4: Lasers & Fibre Optics',
           topics: [
-            'Newton\'s rings derivation & numericals',
-            'Condition for anti-reflection coating',
+            'Spontaneous emission, stimulated emission, and absorption',
+            'Einstein\'s A and B coefficients',
+            'Population inversion, pumping mechanisms, and metastable state',
+            'He-Ne laser, Nd:YAG laser, and semiconductor laser',
+            'Optical fibre - TIR, acceptance angle, numerical aperture (NA)',
+            'Step-index and graded-index fibres, losses, and applications',
           ],
         ),
         MuModuleTemplate(
           moduleName: 'Module 5: Superconductors & Supercapacitors',
           topics: [
-            'Meissner effect',
-            'Type-I vs Type-II superconductors',
-            'Supercapacitors overview',
+            'Superconductivity, critical temperature, and Meissner effect',
+            'Type-I and Type-II superconductors',
+            'High-temperature superconductors and applications (Maglev, SQUID)',
+            'Supercapacitors - principle, types, construction, and applications',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module 6: Engineering Materials & Applications',
+          moduleName: 'Module 6: Acoustics, Ultrasonics or Materials',
           topics: [
-            'Core engineering materials & device applications',
+            'Reverberation, Sabine\'s formula, and acoustic design (if included)',
+            'Production, detection, and applications of ultrasonics',
+            'Liquid crystals or smart materials (verify in college PDF)',
           ],
         ),
       ],
@@ -136,38 +158,63 @@ class MuSyllabusSeed {
     MuCourseTemplate(
       semester: 1,
       code: 'BSC103',
-      name: 'Applied Chemistry',
+      name: 'Engineering Chemistry',
       modules: [
         MuModuleTemplate(
-          moduleName: 'Corrosion & Corrosion Control',
+          moduleName: 'Module 1: Atomic and Molecular Structure',
           topics: [
-            'Dry (chemical) vs wet (electrochemical) corrosion',
-            'Galvanic, concentration cell & pitting corrosion',
-            'Factors affecting rate of corrosion',
-            'Cathodic protection, galvanizing & tinning',
+            'MOT - bonding, antibonding, and non-bonding orbitals',
+            'Energy level diagrams of H2, He2, N2, O2, and F2',
+            'Bond order, bond stability, and magnetic properties',
+            'Introduction to band theory of solids and aromaticity (Hückel\'s rule)',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Polymers',
+          moduleName: 'Module 2: Water',
           topics: [
-            'Addition vs condensation polymerization',
-            'Thermoplastic vs thermosetting polymers',
-            'Average molecular weight & Tg',
-            'Conducting & viscoelastic polymers',
+            'Hardness - temporary, permanent, units, and EDTA numericals',
+            'Softening methods - Zeolite (Permutit) and Ion-Exchange process',
+            'Boiler troubles - scale, sludge, priming, foaming, embrittlement',
+            'Membrane filtration - Reverse Osmosis (RO) and ultrafiltration',
+            'BOD and COD - definitions, significance, and numericals',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Composites',
+          moduleName: 'Module 3: Polymers',
           topics: [
-            'Phases & functions of matrix phases',
-            'Glass (GRP) & carbon reinforced (CFRP) composites',
+            'Classification and polymerization (addition and condensation)',
+            'Molecular weight (number average, weight average) and numericals',
+            'Thermoplastic vs. thermosetting plastics and compounding',
+            'Vulcanization of rubber',
+            'PVC, PMMA, Bakelite, PTFE (Teflon), Buna-S, and Buna-N',
+            'Biodegradable and conducting polymers',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Green Chemistry & Solvents',
+          moduleName: 'Module 4: Lubricants',
           topics: [
-            'Green solvents & supercritical fluids (SCFs)',
-            'Indigo dye, adipic acid & carbaryl examples',
+            'Functions and classification - liquid, semi-solid, solid',
+            'Mechanisms - thick film, thin film, and extreme pressure',
+            'Viscosity, viscosity index, flash & fire point, cloud & pour point',
+            'Acid value, saponification value, and iodine value',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5: Corrosion',
+          topics: [
+            'Dry (chemical) and wet (electrochemical) corrosion mechanisms',
+            'Galvanic, pitting, crevice, waterline, concentration cell, stress',
+            'Factors affecting corrosion rate',
+            'Cathodic protection, galvanizing, tinning, anodizing, inhibitors',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6: Fuels & Combustion (or Phase Rule)',
+          topics: [
+            'Calorific value (HCV and LCV), Dulong\'s formula, and numericals',
+            'Proximate and ultimate analysis of coal',
+            'Liquid/gaseous fuels, knocking, octane/cetane number, biodiesel',
+            'Gibbs phase rule - water system & Pb-Ag system (verify in PDF)',
           ],
         ),
       ],
@@ -178,24 +225,56 @@ class MuSyllabusSeed {
       name: 'Engineering Mechanics',
       modules: [
         MuModuleTemplate(
-          moduleName: 'Centroid',
+          moduleName: 'Module 1: System of Coplanar Forces',
           topics: [
-            'Centroids of plane laminas (primitive shapes)',
-            'Composite area centroid problems',
+            'Resolution and composition of forces',
+            'Resultant of concurrent, parallel, and general force systems',
+            'Moment of a force, Varignon\'s theorem, and couples',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Equilibrium of Force System & Friction',
+          moduleName: 'Module 2: Equilibrium of Rigid Bodies',
           topics: [
-            'Equilibrium conditions & free body diagrams',
-            'Friction numericals',
+            'Free Body Diagrams (FBD) and equations of equilibrium',
+            'Lami\'s theorem',
+            'Types of supports, beams, and loads',
+            'Support reactions for 2D rigid bodies',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Kinematics',
+          moduleName: 'Module 3: Friction',
           topics: [
-            'Rectilinear & curvilinear motion basics',
-            'Kinematics problem practice',
+            'Laws of dry (Coulomb) friction',
+            'Angle of friction, angle of repose, and cone of friction',
+            'Equilibrium of blocks on horizontal and inclined planes',
+            'Wedge friction and ladder friction',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4: Centroid & Analysis of Trusses',
+          topics: [
+            'Centroid of standard plane figures and composite laminas',
+            'Pin-jointed plane trusses - assumptions and zero-force members',
+            'Method of joints',
+            'Method of sections',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5: Kinematics of Particles & Rigid Bodies',
+          topics: [
+            'Rectilinear motion, gravity, variable acceleration, motion curves',
+            'Curvilinear motion - rectangular and normal-tangential components',
+            'Projectile motion',
+            'General plane motion and Instantaneous Centre of Rotation (ICR)',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6: Kinetics of Particles',
+          topics: [
+            'Newton\'s second law and D\'Alembert\'s principle (connected bodies)',
+            'Work-Energy principle',
+            'Impulse-Momentum principle',
+            'Direct central impact and coefficient of restitution',
           ],
         ),
       ],
@@ -206,97 +285,57 @@ class MuSyllabusSeed {
       name: 'Basic Electrical & Electronics Engineering',
       modules: [
         MuModuleTemplate(
-          moduleName: 'DC Circuits & Network Theorems',
+          moduleName: 'Module 1: DC Circuits',
           topics: [
-            'Mesh and nodal analysis',
-            'Superposition theorem',
-            'Thevenin\'s & Norton\'s theorem',
-            'Maximum power transfer theorem',
+            'Ohm\'s law, KCL, and KVL',
+            'Mesh analysis and nodal analysis',
+            'Source transformation and star-delta transformation',
+            'Superposition, Thevenin\'s, Norton\'s, and Maximum Power Transfer',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'AC Circuits',
+          moduleName: 'Module 2: Single-Phase AC Circuits',
           topics: [
-            'Single-phase RL/RC series AC circuits',
-            'Three-phase star & delta relationships',
+            'RMS value, average value, form factor, and peak factor',
+            'Phasor representation and pure R, L, C circuits',
+            'Series and parallel RL, RC, and RLC circuits',
+            'Resonance, bandwidth, and Q-factor',
+            'Active, reactive, and apparent power; power factor',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Single-Phase Transformer',
+          moduleName: 'Module 3: Three-Phase AC Circuits',
           topics: [
-            'Construction & working principle',
-            'Applications & efficiency basics',
+            'Star and delta connections',
+            'Line and phase voltage/current relationships',
+            'Balanced three-phase circuit calculations',
+            'Three-phase power measurement - two-wattmeter method',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Semiconductor Devices',
+          moduleName: 'Module 4: Single-Phase Transformers',
           topics: [
-            'Zener diode voltage regulation',
-            'LED applications',
-            'BJT as a switch',
-          ],
-        ),
-      ],
-    ),
-    MuCourseTemplate(
-      semester: 1,
-      code: 'AEC101',
-      name: 'Professional Communication & Ethics',
-      modules: [
-        MuModuleTemplate(
-          moduleName: 'Module 1: Fundamentals of Communication',
-          topics: [
-            'Basic concepts & situational applications',
-            'Case studies on communication',
+            'Construction, working principle, and EMF equation',
+            'Ideal vs. practical transformer and transformation ratio',
+            'Equivalent circuit, losses, and efficiency',
+            'Open-circuit (OC) and short-circuit (SC) tests',
+            'Voltage regulation and all-day efficiency',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module 2: Listening Skills',
+          moduleName: 'Module 5: Electrical Machines',
           topics: [
-            'Listening for details, gist & inference',
+            'DC generator & motor - construction, principle, EMF & torque eqns',
+            'Types of DC machines and starters',
+            'Basics of three-phase induction motor and synchronous machines',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module 3: Speaking Skills',
+          moduleName: 'Module 6: Installations & Basic Electronics',
           topics: [
-            'Monologues, dialogues & functional speaking',
-            'Pronunciation, stress, rhythm & intonation',
-          ],
-        ),
-        MuModuleTemplate(
-          moduleName: 'Module 4: Reading Skills',
-          topics: [
-            'Technical comprehension & vocabulary building',
-            'Summarization & graphic organizers',
-          ],
-        ),
-        MuModuleTemplate(
-          moduleName: 'Module 5: Writing Skills',
-          topics: [
-            'Coherent paragraph writing & cohesive devices',
-            'Letters & complete-block emails',
-          ],
-        ),
-      ],
-    ),
-    MuCourseTemplate(
-      semester: 1,
-      code: 'VSEC101',
-      name: 'Engineering Workshop-I',
-      modules: [
-        MuModuleTemplate(
-          moduleName: 'Compulsory Trades',
-          topics: [
-            'Trade 1: Fitting (filing, marking, drilling, tapping)',
-            'Trade 2: Hardware and Networking',
-          ],
-        ),
-        MuModuleTemplate(
-          moduleName: 'Elective Trade (Any 1)',
-          topics: [
-            'Trade 3: Welding (lap & butt joints)',
-            'Trade 4: Plumbing (domestic line & fittings)',
-            'Trade 5: Machine Shop (turning job)',
+            'Switchgear - fuse, MCB, MCCB, ELCB, and RCCB',
+            'Earthing, cables, batteries, and household energy calculations',
+            'p-n diode, half/full-wave rectifiers, Zener regulator, BJT basics',
           ],
         ),
       ],
@@ -309,45 +348,169 @@ class MuSyllabusSeed {
         MuModuleTemplate(
           moduleName: 'Module 1: Fundamentals of C Programming',
           topics: [
-            'Operators, expressions, library functions & preprocessor',
-            'Data I/O: printf, scanf, getchar, putchar, gets, puts',
+            'Algorithms, flowcharts, and pseudocode',
+            'Tokens, keywords, identifiers, constants, variables, data types',
+            'Operators, precedence, associativity, and type conversion',
+            'Formatted & unformatted I/O (printf, scanf, getchar, putchar)',
           ],
         ),
         MuModuleTemplate(
           moduleName: 'Module 2: Control Structures',
           topics: [
-            'Branching: if, if-else, multiway decision',
-            'Looping: while, do-while, for',
-            'switch, break, continue & goto',
+            'Branching - if, if-else, nested if, else-if, switch, ternary',
+            'Loops - for, while, do-while, and nested loops',
+            'Jump statements - break, continue, and goto',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module 3: Functions & Parameters',
+          moduleName: 'Module 3: Functions',
           topics: [
-            'Function prototype, call by value & reference',
-            'Recursion (factorial, Fibonacci, etc.)',
-            'Storage classes: auto, extern, static, register',
+            'Library vs. user-defined functions, prototypes, definition, calling',
+            'Parameter passing - call by value and call by reference',
+            'Storage classes - auto, static, extern, and register',
+            'Recursion',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module 4: Arrays, Strings & Structures',
+          moduleName: 'Module 4: Arrays and Strings',
           topics: [
-            '1D and multidimensional arrays',
-            'Strings & functions in string.h',
-            'Structures, nested structures & array of structures',
+            '1D and 2D arrays - initialization, operations, passing to functions',
+            'Basic searching and sorting algorithms',
+            'Strings and functions (strlen, strcpy, strcmp, strcat)',
+            'Array of strings',
           ],
         ),
         MuModuleTemplate(
           moduleName: 'Module 5: Pointers',
           topics: [
-            'Address operator, dereferencing & void pointers',
-            'Pointer arithmetic, pointers to pointers & arrays',
+            'Pointer declaration, initialization, dereferencing, arithmetic',
+            'Pointers with arrays and pointers with functions',
+            'Pointer to pointer',
+            'Dynamic memory allocation (malloc, calloc, realloc, free)',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module 6: Files',
+          moduleName: 'Module 6: Structures, Unions and File Handling',
           topics: [
-            'Opening, closing, creating, reading & processing files',
+            'Structures, array of structures, and nested structures',
+            'Passing structures to functions',
+            'Unions vs. structures, typedef, and enum',
+            'File handling basics (fopen, fclose, fprintf, fscanf, modes)',
+          ],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 1,
+      code: 'VSEC101',
+      name: 'Engineering Workshop-I',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1: Fitting',
+          topics: [
+            'Fitting tools, marking, and measuring',
+            'Sawing, filing, drilling, and tapping operations',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2: Welding',
+          topics: [
+            'Arc and gas welding basics',
+            'Types of welded joints and safety precautions',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3: Plumbing',
+          topics: [
+            'Pipe fitting tools, threading, and cutting',
+            'Pipe joints, valves, and simple layouts',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4: Turning / Machine Shop',
+          topics: [
+            'Lathe parts and safety',
+            'Facing, plain turning, step turning, chamfering, taper turning',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5: Basic Electronics / PC Hardware',
+          topics: [
+            'Hardware identification & assembly (or soldering and PCB prep)',
+          ],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 1,
+      code: 'AEC101',
+      name: 'Professional Communication & Ethics',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1: Fundamentals of Communication',
+          topics: [
+            'Communication process, elements, and cycle',
+            'Verbal and non-verbal communication',
+            'Directions/levels of communication',
+            'Barriers to communication and remedies',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2: Listening and Speaking Skills',
+          topics: [
+            'Active vs. passive listening and barriers',
+            'Public speaking and presentation skills',
+            'Group discussion basics, tone, and intonation',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3: Reading and Comprehension',
+          topics: [
+            'Skimming, scanning, and SQ3R reading techniques',
+            'Vocabulary - synonyms, antonyms, idioms, technical terms',
+            'Summarizing and précis writing',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4: Grammar & Mechanics of Writing',
+          topics: [
+            'Parts of speech, tenses, and subject-verb agreement',
+            'Active/passive voice and direct/indirect speech',
+            'Punctuation and common grammatical errors',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5: Technical and Business Writing',
+          topics: [
+            'Formal letters - application, inquiry, complaint, and order',
+            'Email etiquette, memos, notices, agenda, minutes of meeting',
+            'Short technical report writing',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6: Ethics & Interpersonal Skills',
+          topics: [
+            'Professional ethics and workplace etiquette',
+            'Teamwork, conflict resolution, and emotional intelligence',
+          ],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 1,
+      code: 'CC101',
+      name: 'Induction cum Universal Human Values',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1: Participation & Activity Track',
+          topics: [
+            'Sports / Yoga / Health / Cultural / NSS / Social Service',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2: Universal Human Values (Optional)',
+          topics: [
+            'Self-exploration, harmony in self, family, society & nature',
           ],
         ),
       ],
@@ -362,43 +525,423 @@ class MuSyllabusSeed {
         MuModuleTemplate(
           moduleName: 'Module 1: First Order Differential Equations',
           topics: [
-            'Exact & linear differential equations',
-            'Equations reducible to linear & Bernoulli\'s equation',
+            'Exact differential equations',
+            'Equations reducible to exact form using integrating factors',
+            'Linear differential equations (review)',
+            'Equations reducible to linear form',
+            'Bernoulli\'s equation',
+            'Applications to electrical and mechanical problems (self-learning)',
           ],
         ),
         MuModuleTemplate(
           moduleName: 'Module 2: Higher Order Linear DEs',
           topics: [
-            'Constant coefficients (CF & PI)',
+            'CF and PI for f(D)y = X (e^ax, sin/cos(ax+b), x^m, e^ax*V)',
             'Method of variation of parameters',
+            'Cauchy\'s homogeneous linear DE (self-learning)',
+            'Legendre\'s linear DE (self-learning)',
+            'Applications of higher-order DEs (self-learning)',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module 3: Beta & Gamma Functions',
+          moduleName: 'Module 3: Beta, Gamma Function & DUIS',
           topics: [
-            'Beta and Gamma functions & properties',
-            'Differentiation under integral sign',
+            'Beta function and its properties',
+            'Gamma function and its properties',
+            'Differentiation under integral sign (DUIS) with constant limits',
+            'Rectification of curves - Cartesian, polar, parametric (self-learning)',
           ],
         ),
         MuModuleTemplate(
           moduleName: 'Module 4: Multiple Integration-I',
           topics: [
-            'Double integrals (Cartesian & polar)',
-            'Change of order of integration',
+            'Double integration - evaluation (Cartesian and polar)',
+            'Change the order of integration (no evaluation)',
+            'Evaluation by changing to polar coordinates',
           ],
         ),
         MuModuleTemplate(
           moduleName: 'Module 5: Multiple Integration-II',
           topics: [
-            'Triple integrals (Cartesian, cylindrical, spherical)',
-            'Area and mass using double integrals',
+            'Triple integration (Cartesian, cylindrical, spherical polar)',
+            'Application of double integrals - area and mass',
+            'Application of triple integrals - volume (self-learning)',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module 6: Numerical Methods',
+          moduleName: 'Module 6: Numerical ODEs & Integration',
           topics: [
-            'Euler, Modified Euler & Runge-Kutta 4th order',
-            'Trapezoidal, Simpson\'s 1/3rd & 3/8th rules',
+            'Euler\'s method',
+            'Modified Euler\'s method',
+            'Runge-Kutta 4th order method',
+            'Trapezoidal rule (without proof)',
+            'Simpson\'s 1/3rd rule (without proof)',
+            'Simpson\'s 3/8th rule (without proof)',
+          ],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 2,
+      code: 'BSC2021',
+      name: 'Physics for Emerging Fields',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1: Solar Energy',
+          topics: [
+            'Solar-to-electricity conversion',
+            'Photovoltaic effect and solar cell working',
+            'Types of solar cells',
+            'Series and parallel connections',
+            'Applications',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2: Optical Imaging',
+          topics: [
+            'CCD and CMOS sensors - construction and working',
+            'Monochrome and colour image formation',
+            'Chromaticity diagram and coordinates',
+            'Colour measurement and matching',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3: MEMS',
+          topics: [
+            'Overview and intrinsic characteristics',
+            'Microsensors and microactuators',
+            'Materials - silicon, polymer, metal',
+            'Packaging and encapsulation',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4: Fuel Cell',
+          topics: [
+            'Introduction and classification',
+            'Alkaline fuel cell - construction and working',
+            'Molten Carbonate fuel cell - construction and working',
+            'PEM fuel cell - construction and working',
+            'Solid Oxide fuel cell - construction and working',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5: Energy Harvesting',
+          topics: [
+            'Piezoelectric effect, materials, and models',
+            'Piezoelectric electricity generator',
+            'Energy harvesting applications',
+            'Human power',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6: Nanocomputing',
+          topics: [
+            'Introduction to nanocomputers',
+            'Building blocks of nanocomputing',
+            'DNA computing',
+            'Carbon nanotubes and nanowires',
+            'Chemically Assembled Electronic Nanotechnology (CAEN)',
+          ],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 2,
+      code: 'BSC2022',
+      name: 'Semiconductor Physics',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1: Basics of Semiconductors',
+          topics: [
+            'Types of semiconductors',
+            'Carrier concentration & Fermi level in intrinsic semiconductors',
+            'Extrinsic semiconductors - Fermi level vs temp & doping',
+            'Conductivity equation with current flow',
+            'Hall Effect and Hall voltage calculation',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2: Junction Diode',
+          topics: [
+            'Formation of p-n junction',
+            'Barrier potential calculation',
+            'Diode equation',
+            'Forward and reverse bias',
+            'I-V characteristics curve',
+            'Light Emitting Diode (LED) and its working',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3: Important Diodes',
+          topics: [
+            'Photodiode - working and applications',
+            'Solar cell - working and applications',
+            'Zener diode - working and applications',
+            'Varactor diode - working and applications',
+            'Gunn diode - working and applications',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4: Bipolar Junction Transistors (BJT)',
+          topics: [
+            'BJT structure',
+            'Modes of operation',
+            'Common Base (CB) I-V characteristics',
+            'Common Emitter (CE) I-V characteristics',
+            'Current gain',
+            'BJT as a switch',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5: Field Effect Transistors (FET)',
+          topics: [
+            'FET types (JFET, MOSFET)',
+            'Structure and operation',
+            'MOSFET enhancement and depletion modes',
+            'Threshold voltage',
+            'MOSFET as a switch',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6: Nanotechnology',
+          topics: [
+            'Introduction to nanotechnology',
+            'Optical, electrical, structural, and mechanical properties',
+            'Surface-to-volume ratio importance',
+            'Bonding in solids (van der Waals interactions)',
+            'Lithography',
+            'Single Electron Transfer (SET)',
+            'Spin valves',
+          ],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 2,
+      code: 'BSC2023',
+      name: 'Physics of Measurements and Sensors',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1: Introduction',
+          topics: [
+            'Sources of error (static, environmental, characteristic, dynamic)',
+            'Statistical treatment - sample mean and standard deviation',
+            'Population mean and standard deviation',
+            'Principle of least squares',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2: Measurements by Light - Wave Interference',
+          topics: [
+            'Significance of monochromatic light',
+            'Interferometry for flatness testing',
+            'Surface contour test',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3: Transducers',
+          topics: [
+            'Solid-state, optical, and piezoelectric transducers',
+            'Resistive transducers (potentiometer, strain gauges, RTDs)',
+            'Inductive transducers (LVDT)',
+            'Optical measurement systems (thermal photodetectors)',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4: Solid State Sensors',
+          topics: [
+            'Hall Effect and Hall voltage measurement',
+            'Piezoelectric effect as an ultrasonic source',
+            'Flow measurements',
+            'Ultrasonic distance meter',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5: Temperature and Its Measurements',
+          topics: [
+            'Calibration of PT-100 for temperature measurement (confirm PDF)',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6: Nanotechnology',
+          topics: [
+            'Optical, electrical, structural, and mechanical properties',
+            'Surface-to-volume ratio',
+            'van der Waals bonding',
+            'Characterization techniques - SEM, TEM, AFM',
+            'Sensing toxic gases',
+          ],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 2,
+      code: 'BSC2031',
+      name: 'Engineering Materials',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1: Alloys',
+          topics: [
+            'Ferrous alloys - plain-carbon, heat/shock resisting, stainless steels',
+            'Effect of alloying elements (Ni, Cr, Co, Mn, Mo, W, V)',
+            'Aluminium alloys - Duralumin, Magnalium',
+            'Copper alloys - Brass (Dutch metal, German silver), Bronze',
+            'Lead alloys - Wood\'s metal, Tinman\'s solder',
+            'Numericals on composition, density, and weight',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2: Ceramics',
+          topics: [
+            'Ceramics - definition, types, properties, uses',
+            'Glass - definition, properties, types, uses',
+            'Natural and artificial abrasives',
+            'Optical fibres - system components, advantages, glass applications',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3: Composites',
+          topics: [
+            'Fibre-reinforced composites',
+            'Layered composites (laminates)',
+            'Particulate composites',
+            'Bio-composites - definition, classification, applications',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4: Plastics and Elastomers',
+          topics: [
+            'Thermoplastic and thermosetting plastics',
+            'Compounding of plastics (confirm sub-topics in PDF)',
+            'Commercial plastics - PMMA, PTFE (prep, properties, uses)',
+            'Elastomers - Polyurethane & Silicone rubber (prep, properties, uses)',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5: Advanced Polymers',
+          topics: [
+            'Conducting polymers',
+            'Bio-polymers',
+            'Liquid crystal polymers',
+            'Intelligent (smart) polymers',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6: Nano Materials',
+          topics: [
+            'Definition, types of nanostructured materials, applications',
+            'Graphene - properties and uses',
+            'Carbon Nanotubes (SWCNTs and MWCNTs) - properties and uses',
+          ],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 2,
+      code: 'BSC2032',
+      name: 'Environmental Chemistry & Non-Conventional Energy Sources',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1: Air Pollution & Atmospheric Chemistry',
+          topics: [
+            'Measurement and control of SOx, NOx, CO, hydrocarbons',
+            'Automotive emission controls and catalytic converters',
+            'Acid rain (confirm Part A sub-topics in PDF)',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2: Water & Waste Water Treatment',
+          topics: [
+            'Primary, secondary (activated sludge), tertiary treatment',
+            'BOD and COD relevance and numericals',
+            'pH and hardness numericals (confirm Parts A-D in PDF)',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3: Solid and Hazardous Waste Management',
+          topics: [
+            'Physical control - sedimentation, adsorption, ion exchange, ED, RO',
+            'Chemical control - neutralization, precipitation, redox, biological',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4: Intro to Non-Conventional Energy',
+          topics: [
+            'Need for non-conventional energy sources',
+            'Hydro, solar, wind, biomass, tidal, geothermal - limits',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5: Non-Conventional Energy Sources',
+          topics: [
+            'Uses of biomass - direct heat and indirect biofuel (confirm PDF)',
+            'Hydrogen fuel cell',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6: Sustainable Practices',
+          topics: [
+            'Available energy resources',
+            'Global consumption practices',
+            'Natural resource management and environmental ethics',
+            'Responsible consumption',
+            'Introduction to energy audit',
+          ],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 2,
+      code: 'BSC2033',
+      name: 'Introduction to Computational Chemistry',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1: Intro to Computational Chemistry',
+          topics: [
+            'Definition, scope, and importance',
+            'Computational investigations',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2: Tools',
+          topics: [
+            'Molecular mechanics',
+            'Ab initio methods',
+            'Semi-empirical methods',
+            'Density Functional Theory (DFT)',
+            'Molecular dynamics',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3: Basics of Quantum Mechanics',
+          topics: [
+            'Particles, waves, and quantization',
+            'Schrödinger equation',
+            'Particle in a box',
+            'Hydrogen atom',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4: Molecular Mechanics',
+          topics: [
+            'Force fields',
+            'Potential energy surfaces and modeling',
+            'Predicting molecular properties',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5: Molecular Structure & Bonding',
+          topics: [
+            'Atomic and molecular orbitals',
+            'Valence Bond Theory (VBT)',
+            'Molecular Orbital Theory (MOT)',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6: Computational Quantum Methods',
+          topics: [
+            'Hartree-Fock method',
+            'Basis sets and their importance',
           ],
         ),
       ],
@@ -409,44 +952,91 @@ class MuSyllabusSeed {
       name: 'Engineering Graphics',
       modules: [
         MuModuleTemplate(
-          moduleName: 'Scales & Engineering Curves',
+          moduleName: 'Module 1: Introduction to Engineering Drawing',
           topics: [
-            'Scale drawing problems',
-            'Engineering curves on drawing sheet',
+            'Significance, line types, and IS dimensioning',
+            'Plain and diagonal scales',
+            'Engineering curves - cycloid, involutes, helix on cylinder only',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Projection of Lines & Planes',
+          moduleName: 'Module 2: Projections of Points, Lines & Planes',
           topics: [
-            'Projection of lines',
-            'Projection of planes',
+            'Projection of points (confirm exact wording in PDF)',
+            'Projection of lines inclined to reference planes',
+            'Planes inclined to both planes (exclude composite planes)',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Projection of Solids',
+          moduleName: 'Module 3: Projections of Solids',
           topics: [
-            'Prism & cylinder problems',
-            'Pyramid & cone problems',
+            'Axis inclined to one and both reference planes (prism to cone)',
+            'Change of position or auxiliary plane method',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Sections & Development of Surfaces',
+          moduleName: 'Module 4: Sections of Solids & Development',
           topics: [
-            'Sections of solids',
-            'Development of lateral surfaces',
+            'Sections of prism, pyramid, cylinder, cone (flat section plane)',
+            'Development of lateral surface of prism & pyramid (lab/TW only)',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Orthographic Projections',
+          moduleName: 'Module 5: Orthographic Projections',
           topics: [
-            'Without section (drafting software)',
-            'With section (drafting software)',
+            'Types of section and representation',
+            'First-angle projection views including sectional views',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Isometric Projections',
+          moduleName: 'Module 6: Isometric Views',
           topics: [
-            'Circular & sloping surface problems (natural & isometric scale)',
+            'Isometric projection vs. isometric views',
+            'Conversion of orthographic to isometric views (excluding sphere)',
+          ],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 2,
+      code: 'VSEC201',
+      name: 'Engineering Workshop-II',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1: Carpentry (Compulsory)',
+          topics: [
+            'Carpentry tools',
+            'Wood joints',
+            'Wood turning',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2: Basic Electrical Workshop (Compulsory)',
+          topics: [
+            '1-phase and 3-phase wiring',
+            'Fuse, MCB, and ELCB',
+            'Electrical safety',
+            'PCB etching, drilling, and soldering',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3: Masonry (Elective - any 1 of 3-5)',
+          topics: [
+            'Tools and mortar',
+            'Brick/block bonds and plastering',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4: Sheet Metal & Brazing (Elective)',
+          topics: [
+            'Cutting and bending',
+            'Spot welding',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5: Forging / Smithy (Elective)',
+          topics: [
+            'Forging and smithy operations',
           ],
         ),
       ],
@@ -459,39 +1049,103 @@ class MuSyllabusSeed {
         MuModuleTemplate(
           moduleName: 'Module 1: Introduction to Python',
           topics: [
-            'Syntax, variables, data types, operators & I/O',
-            'List, tuple, set & dictionary',
+            'Variables, data types, operators, and I/O',
+            'List, tuple, set, and dictionary',
             'Syntax transition from C to Python',
           ],
         ),
         MuModuleTemplate(
           moduleName: 'Module 2: Control Flow & Functions',
           topics: [
-            'if, elif, else statements',
+            'if, else, elif statements',
             'for and while loops',
-            'Defining functions, parameters, return & scope',
+            'Defining functions, parameters, return values, scope, lifetime',
           ],
         ),
         MuModuleTemplate(
           moduleName: 'Module 3: File Handling, Packaging & Debugging',
           topics: [
-            'Reading/writing files & exception handling',
-            'Creating modules, packages & executables',
-            'Syntax/runtime errors & debugging',
+            'Reading and writing files',
+            'Exception handling',
+            'Packages, modules, and executables',
+            'Syntax errors, runtime errors, and scientific debugging',
           ],
         ),
         MuModuleTemplate(
           moduleName: 'Module 4: OOP in Python',
           topics: [
-            'Classes, objects, attributes, constructors & destructors',
-            'Encapsulation, polymorphism & inheritance types',
+            'Classes and objects',
+            'Encapsulation, inheritance, and polymorphism',
+            'Attributes, methods, constructor, and destructor',
+            'Single, multiple, and multilevel inheritance',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5: Advanced Python Concepts',
+          topics: [
+            'Regular expressions and pattern matching',
+            'Tkinter GUI conversion utilities (lab; confirm remaining in PDF)',
           ],
         ),
         MuModuleTemplate(
           moduleName: 'Module 6: Python Libraries',
           topics: [
-            'NumPy 1D/2D/3D arrays, slicing & array math',
-            'Data inspection & cleaning basics',
+            'NumPy (numerical computing)',
+            'Pandas (data manipulation)',
+            'Matplotlib (data visualization)',
+          ],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 2,
+      code: 'IKS201',
+      name: 'Indian Knowledge System',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1: Introduction to IKS',
+          topics: [
+            'Scope of IKS',
+            'Ancient vs. modern India',
+            'Bhartiya education - Gurukul vs. modern system',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2: Scientific Thoughts in Ancient India',
+          topics: [
+            'Science, technology, astronomy, and mathematics',
+            'Life sciences and Ayurveda',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3: Arts & Culture',
+          topics: [
+            'Architecture - forts, paintings, sculpture, temples',
+            'Performing arts - music, dance, Natyakala, folk arts',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4: Good Governance',
+          topics: [
+            'Indian religions and moral/ethical governance',
+            'Vasudhaiva Kutumbakam',
+            'Ramayana and Mahabharat',
+            'Arthashastra and Kautilyan State',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5: Indian Scholars & Nobel Laureates',
+          topics: [
+            'Baudhayan, Aryabhatta, Brahmagupta, Bhaskaracharya, Varahamihira, Nagarjuna, Sushruta, Kanada, Charak',
+            'Tagore, C.V. Raman, Khorana, Mother Teresa, Chandrasekhar, Amartya Sen, V.S. Naipaul, V. Ramakrishnan, Kailash Satyarthi, Abhijit Banerjee',
+          ],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6: Sustainable Practices',
+          topics: [
+            'Agriculture, waste, water, and forest conservation',
+            'Urban planning and biodiversity',
+            'Yoga, pranayama, and meditation',
           ],
         ),
       ],
@@ -502,42 +1156,242 @@ class MuSyllabusSeed {
       name: 'Data Structure',
       modules: [
         MuModuleTemplate(
-          moduleName: 'Module I: Introduction',
+          moduleName: 'Module 1: Introduction',
           topics: [
-            'Introduction to data structures & C prerequisites',
+            'Data Structures introduction and ADT concept',
+            'Linear vs. nonlinear and static vs. dynamic types',
+            'Basic operations',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module II: Stack',
+          moduleName: 'Module 2: Stack',
           topics: [
-            'Stack concepts & operations',
+            'Stack as an ADT and operations',
+            'Array implementation',
+            'Multiple stacks',
+            'Arithmetic expression evaluation',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module III: Queue',
+          moduleName: 'Module 3: Queue',
           topics: [
-            'Queue concepts & operations',
+            'Queue ADT and operations',
+            'Array implementation',
+            'Circular, priority, double-ended, and multiple queues',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module IV: Linked List',
+          moduleName: 'Module 4: Linked List',
           topics: [
-            'Singly, doubly & circular linked lists',
-            'Insertion, deletion, update, copy & reverse operations',
-            'Stack & Queue using linked list',
+            'Linked list vs. array',
+            'Singly, doubly, and circular linked lists',
+            'Insert, delete, update, and copy operations',
+            'Stack and queue via linked list',
+            'Reversing a singly linked list',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module V: Tree',
+          moduleName: 'Module 5: Tree',
           topics: [
-            'Tree concepts & operations',
+            'Tree terminologies',
+            'Binary Tree - representation, types, and traversals',
+            'Binary Search Tree - insert, delete, and search',
           ],
         ),
         MuModuleTemplate(
-          moduleName: 'Module VI: Applications of Data Structures',
+          moduleName: 'Module 6: Applications of Data Structures',
           topics: [
-            'Core applications & problem solving',
+            'Stacks - Infix/Prefix/Postfix, reversal, parentheses checker',
+            'Trees - expression tree and Huffman encoding',
           ],
+        ),
+      ],
+    ),
+
+    // ---- Other Branch Core Courses (PCC2012 - PCC2017) ----
+    MuCourseTemplate(
+      semester: 2,
+      code: 'PCC2012',
+      name: 'Elements of Civil Engineering',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 2,
+      code: 'PCC2013',
+      name: 'Elements of Biomedical Engineering',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 2,
+      code: 'PCC2014',
+      name: 'Digital Electronics',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 2,
+      code: 'PCC2015',
+      name: 'Introduction to Chemical Engineering',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 2,
+      code: 'PCC2016',
+      name: 'Elements of Telecommunication',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+      ],
+    ),
+    MuCourseTemplate(
+      semester: 2,
+      code: 'PCC2017',
+      name: 'Elements of Electrical Systems',
+      modules: [
+        MuModuleTemplate(
+          moduleName: 'Module 1 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 2 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 3 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 4 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 5 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
+        ),
+        MuModuleTemplate(
+          moduleName: 'Module 6 (Edit title)',
+          topics: ['Add topics from your branch syllabus'],
         ),
       ],
     ),
