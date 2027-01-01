@@ -8,6 +8,9 @@ import 'notification_service.dart';
 
 typedef DynamicList = List<dynamic>;
 typedef RawMap = Map<dynamic, dynamic>;
+typedef StringList = List<String>;
+typedef StringSet = Set<String>;
+typedef StringIntMap = Map<String, int>;
 typedef TimetableList = List<TimetableSlot>;
 typedef ExamList = List<ExamSeedRow>;
 typedef GroupOptionList = List<ImportGroupOption>;
@@ -108,7 +111,7 @@ class RestoredProfileValues {
 }
 
 class ImportExportService {
-  static const List<String> _weekDays = [
+  static const StringList _weekDays = [
     'Monday',
     'Tuesday',
     'Wednesday',
@@ -118,7 +121,7 @@ class ImportExportService {
     'Sunday',
   ];
 
-  static const Set<String> _wrapperKeys = {
+  static const StringSet _wrapperKeys = {
     'type',
     'lectures',
     'weekly_timetable',
@@ -159,7 +162,7 @@ class ImportExportService {
     'periods',
   };
 
-  static const Set<String> _skipSubjectValues = {
+  static const StringSet _skipSubjectValues = {
     '',
     '-',
     '--',
@@ -187,7 +190,7 @@ class ImportExportService {
     'tea',
   };
 
-  static const Map<String, int> _monthMap = {
+  static const StringIntMap _monthMap = {
     'jan': 1,
     'january': 1,
     'feb': 2,
@@ -254,17 +257,24 @@ First decide which type of image this is:
     String batch = '',
     String extraBatch = '',
   }) {
-    final details = <String>[];
-    if (branch.trim().isNotEmpty) details.add('Branch = \${branch.trim()}');
-    if (division.trim().isNotEmpty) details.add('Division = \${division.trim()}');
-    if (batch.trim().isNotEmpty) details.add('Practical Batch = \${batch.trim()}');
+    final StringList details = [];
+    if (branch.trim().isNotEmpty) {
+      details.add('Branch = ${branch.trim()}');
+    }
+    if (division.trim().isNotEmpty) {
+      details.add('Division = ${division.trim()}');
+    }
+    if (batch.trim().isNotEmpty) {
+      details.add('Practical Batch = ${batch.trim()}');
+    }
     if (extraBatch.trim().isNotEmpty) {
-      details.add('Other Batch (PCE/WS/Tutorial) = \${extraBatch.trim()}');
+      details.add('Other Batch (PCE/WS/Tutorial) = ${extraBatch.trim()}');
     }
 
+    final joinedDetails = details.join(', ');
     final detailsLine = details.isEmpty
-        ? 'My details: [Not specified — if multiple branches/divisions exist, keep them clearly separated or use the one I name in chat]'
-        : 'My details: \${details.join(', ')}';
+        ? 'My details: [Not specified - if multiple branches/divisions exist, keep them clearly separated or use the one I name in chat]'
+        : 'My details: $joinedDetails';
 
     return universalGeminiPrompt.replaceFirst(
       'My details: Branch = [if applicable], Division = [e.g., Div D], Practical Batch = [e.g., D1], Other Batch (e.g., PCE/WS) = [e.g., D1]',
@@ -317,8 +327,10 @@ First decide which type of image this is:
     try {
       return jsonDecode(cleaned);
     } catch (_) {
-      final noTrailingCommas =
-          cleaned.replaceAll(RegExp(r',\s*([}\]])'), r'$1');
+      final noTrailingCommas = cleaned.replaceAllMapped(
+        RegExp(r',\s*([}\]])'),
+        (Match m) => m.group(1) ?? '',
+      );
       try {
         return jsonDecode(noTrailingCommas);
       } catch (_) {
@@ -329,15 +341,15 @@ First decide which type of image this is:
 
   static String? _normalizeDay(String raw) {
     final clean = raw.trim().toLowerCase().replaceAll('.', '');
-    if (RegExp(r'^(monday|mon)$').hasMatch(clean)) return 'Monday';
-    if (RegExp(r'^(tuesday|tues|tue)$').hasMatch(clean)) return 'Tuesday';
-    if (RegExp(r'^(wednesday|wed)$').hasMatch(clean)) return 'Wednesday';
-    if (RegExp(r'^(thursday|thurs|thur|thu)$').hasMatch(clean)) {
+    if (RegExp(r'^(monday|mon)\$').hasMatch(clean)) return 'Monday';
+    if (RegExp(r'^(tuesday|tues|tue)\$').hasMatch(clean)) return 'Tuesday';
+    if (RegExp(r'^(wednesday|wed)\$').hasMatch(clean)) return 'Wednesday';
+    if (RegExp(r'^(thursday|thurs|thur|thu)\$').hasMatch(clean)) {
       return 'Thursday';
     }
-    if (RegExp(r'^(friday|fri)$').hasMatch(clean)) return 'Friday';
-    if (RegExp(r'^(saturday|sat)$').hasMatch(clean)) return 'Saturday';
-    if (RegExp(r'^(sunday|sun)$').hasMatch(clean)) return 'Sunday';
+    if (RegExp(r'^(friday|fri)\$').hasMatch(clean)) return 'Friday';
+    if (RegExp(r'^(saturday|sat)\$').hasMatch(clean)) return 'Saturday';
+    if (RegExp(r'^(sunday|sun)\$').hasMatch(clean)) return 'Sunday';
     return null;
   }
 
@@ -350,7 +362,7 @@ First decide which type of image this is:
     final yStr = fullYear.toString().padLeft(4, '0');
     final mStr = month.toString().padLeft(2, '0');
     final dStr = day.toString().padLeft(2, '0');
-    return '$yStr-$mStr-$dStr';
+    return '\$yStr-$mStr-$dStr';
   }
 
   static String? _normalizeDate(String raw) {
@@ -371,7 +383,7 @@ First decide which type of image this is:
 
     // DD/MM/YYYY or DD-MM-YY
     final dmyMatch =
-        RegExp(r'^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$').firstMatch(clean);
+        RegExp(r'^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\$').firstMatch(clean);
     if (dmyMatch != null) {
       final d = int.tryParse(dmyMatch.group(1) ?? '');
       final m = int.tryParse(dmyMatch.group(2) ?? '');
@@ -413,14 +425,14 @@ First decide which type of image this is:
     return raw
         .trim()
         .toLowerCase()
-        .replaceAll(RegExp(r'a\s+m(?=\b|$)'), 'am')
-        .replaceAll(RegExp(r'p\s+m(?=\b|$)'), 'pm')
+        .replaceAll(RegExp(r'a\s+m(?=\b|\$)'), 'am')
+        .replaceAll(RegExp(r'p\s+m(?=\b|\$)'), 'pm')
         .replaceAll(RegExp(r'\s+'), ' ');
   }
 
   static int? _rawHourMinute(String token) {
     final clean = _cleanTimeText(token);
-    final hm = RegExp(r'^(\d{1,2})[:.](\d{2})\s*(am|pm)?$').firstMatch(clean);
+    final hm = RegExp(r'^(\d{1,2})[:.](\d{2})\s*(am|pm)?\$').firstMatch(clean);
     if (hm != null) {
       var h = int.tryParse(hm.group(1) ?? '');
       final m = int.tryParse(hm.group(2) ?? '');
@@ -432,7 +444,7 @@ First decide which type of image this is:
       return h * 60 + m;
     }
 
-    final hOnly = RegExp(r'^(\d{1,2})\s*(am|pm)$').firstMatch(clean);
+    final hOnly = RegExp(r'^(\d{1,2})\s*(am|pm)\$').firstMatch(clean);
     if (hOnly != null) {
       var h = int.tryParse(hOnly.group(1) ?? '');
       final suffix = hOnly.group(2);
@@ -469,8 +481,8 @@ First decide which type of image this is:
   }
 
   static _TimePair? _parseTimeRange(String raw) {
-    final clean = _cleanTimeText(raw)
-        .replaceAll(RegExp(r'\b(to|till|until)\b'), ' - ');
+    final clean =
+        _cleanTimeText(raw).replaceAll(RegExp(r'\b(to|till|until)\b'), ' - ');
     if (clean.isEmpty) return null;
 
     final pieces = clean.split(RegExp(r'\s*[-–—]\s*'));
@@ -483,7 +495,12 @@ First decide which type of image this is:
       var startMin = _rawHourMinute(startToken);
       var endMin = _rawHourMinute(endToken);
       if (startMin == null) return null;
-      if (endMin == null) return _TimePair(_formatMinutes(startMin), _formatMinutes(startMin + 60));
+      if (endMin == null) {
+        return _TimePair(
+          _formatMinutes(startMin),
+          _formatMinutes(startMin + 60),
+        );
+      }
 
       // Propagate AM/PM when only the end time has a suffix (e.g., 1:45-3:45PM or 11:15-12:15PM)
       if (startSuffix == null && endSuffix == 'pm') {
@@ -543,10 +560,10 @@ First decide which type of image this is:
         final startNorm = _normalizeTime(startRaw);
         final endNorm = _normalizeTime(endRaw);
         if (startNorm != null && endNorm != null) {
-          final startRange = _parseTimeRange('$startNorm - $endNorm');
+          final startRange = _parseTimeRange('$startNorm -$endNorm');
           if (startRange != null) return startRange;
         }
-        return _parseTimeRange('$startRaw - $endRaw');
+        return _parseTimeRange('$startRaw -$endRaw');
       }
       return _parseTimeRange(startRaw);
     }
@@ -570,7 +587,7 @@ First decide which type of image this is:
   }
 
   static String _readSubjectName(RawMap map) {
-    final raw = (map['subject_name'] ??
+    return (map['subject_name'] ??
             map['subject'] ??
             map['course_name'] ??
             map['course'] ??
@@ -581,13 +598,12 @@ First decide which type of image this is:
             '')
         .toString()
         .trim();
-    return raw;
   }
 
   static bool _isExamSectionKey(String rawKey) {
     final clean = rawKey.trim().toLowerCase().replaceAll('_', ' ');
     return RegExp(
-      r'^(mse|ese|ut|ia|iat|tt|ca|mid\s*sem|mid\s*term|end\s*sem|unit\s*test|term\s*test|prelim|internal|external|exam|test|round)\s*[-–]?\s*(i|ii|iii|iv|1|2|3|4|a|b)?$',
+      r'^(mse|ese|ut|ia|iat|tt|ca|mid\s*sem|mid\s*term|end\s*sem|unit\s*test|term\s*test|prelim|internal|external|exam|test|round)\s*[-–]?\s*(i|ii|iii|iv|1|2|3|4|a|b)?\$',
     ).hasMatch(clean);
   }
 
@@ -664,7 +680,6 @@ First decide which type of image this is:
 
     if (node is! Map) return;
 
-    // Extract inherited context from this map
     final rawDay = (node['day'] ??
             node['day_of_week'] ??
             node['weekday'] ??
@@ -673,7 +688,8 @@ First decide which type of image this is:
     final dayHere = _normalizeDay(rawDay) ?? contextDay;
 
     final rawDate =
-        (node['date'] ?? node['exam_date'] ?? node['day_date'] ?? '').toString();
+        (node['date'] ?? node['exam_date'] ?? node['day_date'] ?? '')
+            .toString();
     final dateHere = _normalizeDate(rawDate) ?? contextDate;
 
     final rawExamName = (node['exam_name'] ??
@@ -688,11 +704,9 @@ First decide which type of image this is:
     final hasNestedCollection = node.values.any((v) => v is List || v is Map);
     final subjectRaw = _readSubjectName(node);
 
-    // Leaf entry check: contains a subject name (and no nested list/map payload)
     if (!hasNestedCollection && subjectRaw.isNotEmpty) {
       if (!_isValidSubjectName(subjectRaw)) return;
 
-      // Strip embedded bracketed time from subject name if present, e.g. "(10:00 am to 10:45 am)"
       var cleanSubject = subjectRaw;
       String? embeddedTime;
       final bracketMatch = RegExp(
@@ -742,7 +756,6 @@ First decide which type of image this is:
       return;
     }
 
-    // Container object: propagate time string if present at this level
     final timeHere = (node['time'] ?? node['time_slot'] ?? node['timing'] ?? '')
         .toString()
         .trim();
@@ -772,10 +785,10 @@ First decide which type of image this is:
   static _CollectedEntries _dedupeAndSort(_CollectedEntries raw) {
     final clean = _CollectedEntries();
 
-    final seenWeekly = <String>{};
+    final StringSet seenWeekly = {};
     for (final slot in raw.weeklySlots) {
       final key =
-          '${slot.dayOfWeek.toLowerCase()}|${slot.subjectName.trim().toLowerCase()}|${slot.startTime}|${slot.endTime}';
+          '${slot.dayOfWeek.toLowerCase()}\vert{}${slot.subjectName.trim().toLowerCase()}|${slot.startTime}\vert{}${slot.endTime}';
       if (seenWeekly.contains(key)) continue;
       seenWeekly.add(key);
       clean.weeklySlots.add(slot);
@@ -787,10 +800,10 @@ First decide which type of image this is:
       return a.startTime.compareTo(b.startTime);
     });
 
-    final seenExams = <String>{};
+    final StringSet seenExams = {};
     for (final exam in raw.examRows) {
       final key =
-          '${exam.examName.trim().toLowerCase()}|${exam.date}|${exam.subjectName.trim().toLowerCase()}|${exam.startTime}|${exam.endTime}';
+          '\${exam.examName.trim().toLowerCase()}|${exam.date}\vert{}${exam.subjectName.trim().toLowerCase()}|${exam.startTime}\vert{}${exam.endTime}';
       if (seenExams.contains(key)) continue;
       seenExams.add(key);
       clean.examRows.add(exam);
@@ -832,9 +845,8 @@ First decide which type of image this is:
     RawMap map, {
     required String explicitType,
   }) {
-    // Check direct level first
     if (_looksLikeGroupMap(map)) {
-      final options = <ImportGroupOption>[];
+      final GroupOptionList options = [];
       for (final entry in map.entries) {
         final key = entry.key.toString().trim();
         final val = entry.value;
@@ -860,7 +872,6 @@ First decide which type of image this is:
       if (options.length >= 2) return options;
     }
 
-    // Otherwise check inside a single wrapper container (e.g., "data", "branches", "divisions")
     for (final entry in map.entries) {
       final key = entry.key.toString().trim();
       final val = entry.value;
@@ -893,13 +904,11 @@ First decide which type of image this is:
     if (decoded is Map) {
       explicitType = (decoded['type'] ?? '').toString().trim().toLowerCase();
 
-      // 1. Full Study Tracker Backup
       if (explicitType == 'study_tracker_backup' ||
           (decoded.containsKey('tables') && decoded['tables'] is Map)) {
         return _parseBackupObject(decoded);
       }
 
-      // 2. Multi-branch / Multi-division JSON check (e.g., INFT / CMPN / Div-A / Div-D)
       final groupOptions =
           _findMultiGroupOptions(decoded, explicitType: explicitType);
       if (groupOptions.length >= 2) {
@@ -913,7 +922,6 @@ First decide which type of image this is:
       }
     }
 
-    // 3. Universal recursive parser for ANY flat or nested weekly/exam timetable
     final rawEntries = _CollectedEntries();
     _collectEntries(decoded, out: rawEntries);
     final entries = _dedupeAndSort(rawEntries);
@@ -946,12 +954,12 @@ First decide which type of image this is:
       );
     }
 
-    final cleanTables = <String, dynamic>{};
+    final JsonMap cleanTables = {};
     rawTables.forEach((key, value) {
       cleanTables[key.toString()] = value;
     });
 
-    final cleanProfile = <String, dynamic>{};
+    final JsonMap cleanProfile = {};
     final rawProfile = rawMap['profile'];
     if (rawProfile is Map) {
       rawProfile.forEach((key, value) {
@@ -1027,80 +1035,3 @@ First decide which type of image this is:
         'notifications_enabled': prefs.getBool('notifications_enabled') ?? true,
       },
       'tables': tables,
-    };
-    return const JsonEncoder.withIndent('  ').convert(payload);
-  }
-
-  static int _readInt(dynamic value, int fallback) {
-    if (value is int) return value;
-    if (value is num) return value.toInt();
-    if (value is String) return int.tryParse(value) ?? fallback;
-    return fallback;
-  }
-
-  static bool _readBool(dynamic value, bool fallback) {
-    if (value is bool) return value;
-    if (value is int) return value != 0;
-    if (value is String) return value.toLowerCase() == 'true';
-    return fallback;
-  }
-
-  static Future<RestoredProfileValues> applyFullBackup(
-    ParsedBackupData backup,
-  ) async {
-    await DatabaseHelper.instance.restoreFullDatabaseMap(backup.tables);
-
-    final prefs = await SharedPreferences.getInstance();
-    final profile = backup.profile;
-
-    final userName = (profile['user_name'] ?? prefs.getString('user_name') ?? '')
-        .toString();
-    final greetingPrefix =
-        (profile['greeting_prefix'] ?? prefs.getString('greeting_prefix') ?? '')
-            .toString();
-    var semester = _readInt(profile['semester'], prefs.getInt('semester') ?? 1);
-    if (semester < 1) semester = 1;
-    if (semester > 8) semester = 8;
-
-    final isDarkMode = _readBool(
-      profile['is_dark_mode'],
-      prefs.getBool('is_dark_mode') ?? false,
-    );
-    final setupDone = _readBool(
-      profile['profile_setup_done'],
-      userName.trim().isNotEmpty ||
-          (prefs.getBool('profile_setup_done') ?? false),
-    );
-
-    var reminderDays = _readInt(
-      profile['reminder_days_before'],
-      prefs.getInt('reminder_days_before') ?? 3,
-    );
-    if (reminderDays < 1) reminderDays = 1;
-    if (reminderDays > 5) reminderDays = 5;
-
-    final notificationsEnabled = _readBool(
-      profile['notifications_enabled'],
-      prefs.getBool('notifications_enabled') ?? true,
-    );
-
-    await prefs.setBool('profile_setup_done', setupDone);
-    await prefs.setString('user_name', userName);
-    await prefs.setString('greeting_prefix', greetingPrefix);
-    await prefs.setInt('semester', semester);
-    await prefs.setBool('is_dark_mode', isDarkMode);
-    await prefs.setInt('reminder_days_before', reminderDays);
-    await prefs.setBool('notifications_enabled', notificationsEnabled);
-
-    final tasks = await DatabaseHelper.instance.getAllTasks();
-    await NotificationService.instance.rescheduleAllTasks(tasks);
-
-    return RestoredProfileValues(
-      userName: userName,
-      greetingPrefix: greetingPrefix,
-      semester: semester,
-      isDarkMode: isDarkMode,
-      profileSetupDone: setupDone,
-    );
-  }
-}
