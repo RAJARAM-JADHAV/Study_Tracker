@@ -71,14 +71,14 @@ jobs:
           if [ -f "assets/icon/app_icon.png" ]; then
             ICON_SRC="assets/icon/app_icon.png"
           else
-            ICON_SRC=\$(find . -maxdepth 4 -not -path '*/.git*' -not -path '*/android*' -not -path '*/build*' -type f \( -iname "app_icon.png" -o -iname "app_icon.jpg" -o -iname "app_icon.jpeg" -o -iname "app_icon.webp" -o -iname "icon.png" \) | head -n 1 || true)
+            ICON_SRC=$(find . -maxdepth 4 -not -path '*/.git*' -not -path '*/android*' -not -path '*/build*' -type f '(' -iname "app_icon.png" -o -iname "app_icon.jpg" -o -iname "app_icon.jpeg" -o -iname "app_icon.webp" -o -iname "icon.png" ')' | head -n 1 || true)
           fi
-          if [ -n "\$ICON_SRC" ]; then
-            echo "Using icon source: \$ICON_SRC"
+          if [ -n "$ICON_SRC" ]; then
+            echo "Using icon source: $ICON_SRC"
             if ! python3 -c "import PIL" >/dev/null 2>&1; then
               python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
             fi
-            ICON_PATH="\$ICON_SRC" python3 - <<'EOF'
+            ICON_PATH="$ICON_SRC" python3 - <<'EOF'
           import os
           import re
           import shutil
@@ -208,3 +208,4 @@ jobs:
         with:
           name: study-tracker-armv7-apk
           path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+# END OF FILE: .github/workflows/build_apk.yml
