@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens/profile_setup_screen.dart';
+import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/bottom_nav_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final SharedPreferences prefs = await SharedPreferences.getInstance();
-  final bool isDark = prefs.getBool('is_dark_mode') ?? false;
-  final bool profileDone = prefs.getBool('profile_setup_done') ?? false;
-  final String userName = prefs.getString('user_name') ?? '';
-  final String greetingPrefix = prefs.getString('greeting_prefix') ?? '';
-  final int semester = prefs.getInt('semester') ?? 1;
+  await NotificationService.instance.init();
+
+  final prefs = await SharedPreferences.getInstance();
+  final isDark = prefs.getBool('is_dark_mode') ?? false;
+  final profileDone = prefs.getBool('profile_setup_done') ?? false;
+  final userName = prefs.getString('user_name') ?? '';
+  final greetingPrefix = prefs.getString('greeting_prefix') ?? '';
+  final semester = prefs.getInt('semester') ?? 1;
 
   runApp(
     StudyTrackerApp(
@@ -63,7 +66,7 @@ class _StudyTrackerAppState extends State<StudyTrackerApp> {
   }
 
   Future<void> _toggleTheme() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final prefs = await SharedPreferences.getInstance();
     setState(() {
       _isDarkMode = !_isDarkMode;
     });
