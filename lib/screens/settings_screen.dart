@@ -8,6 +8,10 @@ import '../services/import_export_service.dart';
 import '../services/notification_service.dart';
 import 'profile_setup_screen.dart';
 
+typedef SplitBatchMap = Map<int, StringList>;
+typedef SplitSelectionMap = Map<int, String>;
+typedef SplitSetMap = Map<int, StringSet>;
+
 String _formatDisplayTime(String hhmm) {
   final parts = hhmm.split(':');
   if (parts.length != 2) return hhmm;
@@ -16,7 +20,11 @@ String _formatDisplayTime(String hhmm) {
   if (hour == null || minute == null) return hhmm;
   final suffix = hour >= 12 ? 'PM' : 'AM';
   final displayHour = hour % 12 == 0 ? 12 : hour % 12;
-  return displayHour.toString() + ':' + minute.toString().padLeft(2, '0') + ' ' + suffix;
+  return displayHour.toString() +
+      ':' +
+      minute.toString().padLeft(2, '0') +
+      ' ' +
+      suffix;
 }
 
 class SettingsScreen extends StatefulWidget {
@@ -27,7 +35,12 @@ class SettingsScreen extends StatefulWidget {
   final VoidCallback onToggleTheme;
   final void Function(String name, String prefix, int semester) onProfileUpdated;
   final VoidCallback onDataChanged;
-  final void Function(String name, String prefix, int semester, bool isDarkMode) onRestoreApplied;
+  final void Function(
+    String name,
+    String prefix,
+    int semester,
+    bool isDarkMode,
+  ) onRestoreApplied;
   final VoidCallback onAppReset;
 
   const SettingsScreen({
@@ -129,7 +142,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _handleToggleTheme() {
-    setState(() { _isDarkMode = !_isDarkMode; });
+    setState(() {
+      _isDarkMode = !_isDarkMode;
+    });
     widget.onToggleTheme();
   }
 
@@ -139,7 +154,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final tasks = await DatabaseHelper.instance.getAllTasks();
     await NotificationService.instance.rescheduleAllTasks(tasks);
     if (!mounted) return;
-    setState(() { _notificationsEnabled = value; });
+    setState(() {
+      _notificationsEnabled = value;
+    });
     _showToast(value ? 'Offline reminders turned ON' : 'Offline reminders OFF');
   }
 
@@ -148,12 +165,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final tasks = await DatabaseHelper.instance.getAllTasks();
     await NotificationService.instance.rescheduleAllTasks(tasks);
     if (!mounted) return;
-    setState(() { _reminderDays = days; });
-    _showToast('Alerts set to ' + days.toString() + (days == 1 ? ' day' : ' days') + ' before deadline');
+    setState(() {
+      _reminderDays = days;
+    });
+    _showToast(
+      'Alerts set to ' +
+          days.toString() +
+          (days == 1 ? ' day' : ' days') +
+          ' before deadline',
+    );
   }
 
   Future<void> _copyBlankPrompt() async {
-    await Clipboard.setData(const ClipboardData(text: ImportExportService.universalGeminiPrompt));
+    await Clipboard.setData(
+      const ClipboardData(text: ImportExportService.universalGeminiPrompt),
+    );
     if (!mounted) return;
     _showToast('Universal prompt copied! Safe to share with any college student.');
   }
@@ -175,7 +201,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       isScrollControlled: true,
       builder: (_) => const _JsonPasteSheet(
         title: 'Import Timetable or Backup JSON',
-        subtitle: 'Paste AI JSON or a full shared message from a friend. Works for any college format (regular, slot/cycle, MWF/TTh, labs, or exams).',
+        subtitle:
+            'Paste AI JSON or a full shared message from a friend. Handles mixed 2-part & 3-part splits, MWF/TTh, slot/cycle sheets, and exams.',
       ),
     );
     if (parsed == null || !parsed.isValid || !mounted) return;
@@ -223,7 +250,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         widget.onDataChanged();
         await _loadSettingsData();
         if (!mounted) return;
-        _showToast('Marked ' + outcome.examDaysMarked.toString() + ' Exam Day(s) & added ' + outcome.createdTasks.length.toString() + ' reminder(s)!');
+        _showToast(
+          'Marked ' +
+              outcome.examDaysMarked.toString() +
+              ' Exam Day(s) & added ' +
+              outcome.createdTasks.length.toString() +
+              ' reminder(s)!',
+        );
       }
       return;
     }
@@ -265,9 +298,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (_) => _ExportJsonDialog(
         title: 'Share Weekly Timetable',
-        subtitle: 'Send the raw JSON or tap "Copy w/ Guide" to include import instructions for friends.',
+        subtitle:
+            'Send the raw JSON or tap "Copy w/ Guide" to include import instructions for friends.',
         jsonText: jsonText,
-        shareMessageText: ImportExportService.buildShareableTimetableMessage(jsonText),
+        shareMessageText:
+            ImportExportService.buildShareableTimetableMessage(jsonText),
       ),
     );
   }
@@ -279,7 +314,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (_) => _ExportJsonDialog(
         title: 'Offline Full Backup JSON',
-        subtitle: 'Save this backup in Drive, Notes, or self-chat to restore offline anytime.',
+        subtitle:
+            'Save this backup in Drive, Notes, or self-chat to restore offline anytime.',
         jsonText: jsonText,
       ),
     );
@@ -299,7 +335,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Reset Everything'),
           ),
@@ -327,7 +365,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Settings',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -341,16 +382,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       ListTile(
                         leading: const Icon(Icons.person_outline_rounded),
-                        title: Text(_displayName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text('Semester ' + _semester.toString() + ' • Edit name, title or sem'),
+                        title: Text(
+                          _displayName,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          'Semester ' +
+                              _semester.toString() +
+                              ' • Edit name, title or sem',
+                        ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: _openEditProfile,
                       ),
                       const Divider(height: 1),
                       SwitchListTile(
-                        secondary: Icon(_isDarkMode ? Icons.dark_mode_outlined : Icons.light_mode_outlined),
+                        secondary: Icon(
+                          _isDarkMode
+                              ? Icons.dark_mode_outlined
+                              : Icons.light_mode_outlined,
+                        ),
                         title: const Text('Dark Mode'),
-                        subtitle: Text(_isDarkMode ? 'Dark theme active' : 'Light theme active'),
+                        subtitle: Text(
+                          _isDarkMode ? 'Dark theme active' : 'Light theme active',
+                        ),
                         value: _isDarkMode,
                         onChanged: (_) => _handleToggleTheme(),
                       ),
@@ -368,12 +422,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: const Text('Enable offline notifications'),
-                          subtitle: const Text('Alerts before deadlines & due morning'),
+                          subtitle: const Text(
+                            'Alerts before deadlines & due morning',
+                          ),
                           value: _notificationsEnabled,
                           onChanged: _toggleNotifications,
                         ),
                         const SizedBox(height: 4),
-                        Text('Remind me before deadline:', style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600)),
+                        Text(
+                          'Remind me before deadline:',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 6,
@@ -382,18 +443,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             return ChoiceChip(
                               label: Text(day.toString() + 'd'),
                               selected: _reminderDays == day,
-                              onSelected: _notificationsEnabled ? (_) => _changeReminderDays(day) : null,
+                              onSelected: _notificationsEnabled
+                                  ? (_) => _changeReminderDays(day)
+                                  : null,
                             );
                           }).toList(),
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
                           onPressed: () async {
-                            await NotificationService.instance.showTestNotification();
+                            await NotificationService.instance
+                                .showTestNotification();
                             if (!mounted) return;
-                            _showToast('Test reminder sent! Check notifications.');
+                            _showToast(
+                              'Test reminder sent! Check notifications.',
+                            );
                           },
-                          icon: const Icon(Icons.notifications_outlined, size: 18),
+                          icon: const Icon(
+                            Icons.notifications_outlined,
+                            size: 18,
+                          ),
                           label: const Text('Send Test Alert'),
                         ),
                       ],
@@ -401,7 +470,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const _SectionHeading(title: 'Universal Timetable Import & Sharing'),
+                const _SectionHeading(
+                  title: 'Universal Timetable Import & Sharing',
+                ),
                 Card(
                   clipBehavior: Clip.antiAlias,
                   child: Column(
@@ -409,7 +480,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ListTile(
                         leading: const Icon(Icons.content_copy_rounded),
                         title: const Text('Copy Universal Prompt (Shareable)'),
-                        subtitle: const Text('Blank prompt for any college, program, or country'),
+                        subtitle: const Text(
+                          'Blank prompt for any college, program, or country',
+                        ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: _copyBlankPrompt,
                       ),
@@ -417,7 +490,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ListTile(
                         leading: const Icon(Icons.tune_rounded),
                         title: const Text('Customize & Copy Prompt'),
-                        subtitle: const Text('Add optional Branch, Section, Roll/ID, Group or Notes'),
+                        subtitle: const Text(
+                          'Add optional Branch, Section, Roll/ID, Group or Notes',
+                        ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: _openCopyPromptSheet,
                       ),
@@ -425,7 +500,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ListTile(
                         leading: const Icon(Icons.file_upload_outlined),
                         title: const Text('Import Timetable / Exam JSON'),
-                        subtitle: const Text('Paste JSON or a full shared message from a friend'),
+                        subtitle: const Text(
+                          'Paste JSON or a full shared message from a friend',
+                        ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: _openImportJsonFlow,
                       ),
@@ -433,7 +510,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ListTile(
                         leading: const Icon(Icons.share_outlined),
                         title: const Text('Share Weekly Timetable'),
-                        subtitle: Text(_stats.activeLectures.toString() + ' active regular session(s) • includes friend guide'),
+                        subtitle: Text(
+                          _stats.activeLectures.toString() +
+                              ' active regular session(s) • includes friend guide',
+                        ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: _exportWeeklyTimetable,
                       ),
@@ -453,12 +533,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           spacing: 6,
                           runSpacing: 6,
                           children: [
-                            _CountPill(label: _stats.activeLectures.toString() + ' sessions'),
-                            _CountPill(label: _stats.attendanceRecords.toString() + ' attendance'),
-                            _CountPill(label: _stats.monthlyReports.toString() + ' reports'),
-                            _CountPill(label: _stats.syllabusTopics.toString() + ' topics'),
-                            _CountPill(label: _stats.tasks.toString() + ' tasks'),
-                            _CountPill(label: _stats.focusSessions.toString() + ' focus'),
+                            _CountPill(
+                              label: _stats.activeLectures.toString() +
+                                  ' sessions',
+                            ),
+                            _CountPill(
+                              label: _stats.attendanceRecords.toString() +
+                                  ' attendance',
+                            ),
+                            _CountPill(
+                              label:
+                                  _stats.monthlyReports.toString() + ' reports',
+                            ),
+                            _CountPill(
+                              label:
+                                  _stats.syllabusTopics.toString() + ' topics',
+                            ),
+                            _CountPill(
+                              label: _stats.tasks.toString() + ' tasks',
+                            ),
+                            _CountPill(
+                              label: _stats.focusSessions.toString() + ' focus',
+                            ),
                           ],
                         ),
                       ),
@@ -466,7 +562,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ListTile(
                         leading: const Icon(Icons.backup_outlined),
                         title: const Text('Export Full Backup JSON'),
-                        subtitle: const Text('All attendance, reports, syllabus, tasks & profile'),
+                        subtitle: const Text(
+                          'All attendance, reports, syllabus, tasks & profile',
+                        ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: _exportFullBackup,
                       ),
@@ -474,7 +572,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ListTile(
                         leading: const Icon(Icons.restore_rounded),
                         title: const Text('Restore Backup JSON'),
-                        subtitle: const Text('Paste a saved backup to recover everything offline'),
+                        subtitle: const Text(
+                          'Paste a saved backup to recover everything offline',
+                        ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: _openImportJsonFlow,
                       ),
@@ -486,9 +586,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Card(
                   clipBehavior: Clip.antiAlias,
                   child: ListTile(
-                    leading: const Icon(Icons.delete_forever_outlined, color: Color(0xFFDC2626)),
-                    title: const Text('Reset All App Data', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w600)),
-                    subtitle: const Text('Erase local records & return to blank setup screen'),
+                    leading: const Icon(
+                      Icons.delete_forever_outlined,
+                      color: Color(0xFFDC2626),
+                    ),
+                    title: const Text(
+                      'Reset All App Data',
+                      style: TextStyle(
+                        color: Color(0xFFDC2626),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Erase local records & return to blank setup screen',
+                    ),
                     onTap: _confirmResetAllData,
                   ),
                 ),
@@ -496,7 +607,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Center(
                   child: Text(
                     'Study Tracker v1.0.0 • Offline Local Storage',
-                    style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],
@@ -514,7 +627,13 @@ class _SectionHeading extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 6),
-      child: Text(title, style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w700)),
+      child: Text(
+        title,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: theme.colorScheme.primary,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -532,7 +651,13 @@ class _CountPill extends StatelessWidget {
         color: theme.colorScheme.primaryContainer.withOpacity(0.6),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Text(label, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onPrimaryContainer, fontWeight: FontWeight.w700)),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.onPrimaryContainer,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -541,7 +666,8 @@ class _GeminiPromptBuilderSheet extends StatefulWidget {
   const _GeminiPromptBuilderSheet();
 
   @override
-  State<_GeminiPromptBuilderSheet> createState() => _GeminiPromptBuilderSheetState();
+  State<_GeminiPromptBuilderSheet> createState() =>
+      _GeminiPromptBuilderSheetState();
 }
 
 class _GeminiPromptBuilderSheetState extends State<_GeminiPromptBuilderSheet> {
@@ -585,11 +711,18 @@ class _GeminiPromptBuilderSheetState extends State<_GeminiPromptBuilderSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Customize Timetable Prompt', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'Customize Timetable Prompt',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
-              'All fields are optional. Fill only what applies to your college sheet—works for weekly grids, MWF/TTh schedules, slot/cycle tables, and exams.',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              'All fields are optional. Roll/ID lets Gemini check separate 2-part vs 3-part batch legends automatically.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 12),
             Row(
@@ -600,7 +733,9 @@ class _GeminiPromptBuilderSheetState extends State<_GeminiPromptBuilderSheet> {
                     decoration: InputDecoration(
                       labelText: 'Program / Branch',
                       hintText: 'e.g., CS, MBA, BSc',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -611,7 +746,9 @@ class _GeminiPromptBuilderSheetState extends State<_GeminiPromptBuilderSheet> {
                     decoration: InputDecoration(
                       labelText: 'Section / Division',
                       hintText: 'e.g., Sec A',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -626,7 +763,9 @@ class _GeminiPromptBuilderSheetState extends State<_GeminiPromptBuilderSheet> {
                     decoration: InputDecoration(
                       labelText: 'Roll / ID No.',
                       hintText: 'Matches legends',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -637,7 +776,9 @@ class _GeminiPromptBuilderSheetState extends State<_GeminiPromptBuilderSheet> {
                     decoration: InputDecoration(
                       labelText: 'Group / Batch',
                       hintText: 'e.g., G1, Lab B',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -648,9 +789,11 @@ class _GeminiPromptBuilderSheetState extends State<_GeminiPromptBuilderSheet> {
               controller: _notesController,
               maxLines: 2,
               decoration: InputDecoration(
-                labelText: 'Electives / Slot / Extra Notes',
-                hintText: 'e.g., Second batch G2, Python elective, skip makeup slots',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                labelText: 'Electives / 2nd Batch / Extra Notes',
+                hintText: 'e.g., 3-part lab G2, 2-part workshop G1',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -680,11 +823,20 @@ class _GroupPickerSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Select Your Program / Section', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'Select Your Program / Section',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
-              'This file contains ' + options.length.toString() + ' schedules. Pick yours to preview before importing.',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              'This file contains ' +
+                  options.length.toString() +
+                  ' schedules. Pick yours to preview before importing.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 12),
             ConstrainedBox(
@@ -695,11 +847,15 @@ class _GroupPickerSheet extends StatelessWidget {
                 separatorBuilder: (_, __) => const Divider(height: 1),
                 itemBuilder: (context, index) {
                   final opt = options[index];
-                  final kindWord = opt.examRows.isNotEmpty ? 'exam(s)' : 'session(s)';
+                  final kindWord =
+                      opt.examRows.isNotEmpty ? 'exam(s)' : 'session(s)';
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.account_tree_outlined),
-                    title: Text(opt.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Text(
+                      opt.label,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     subtitle: Text(opt.count.toString() + ' ' + kindWord),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.of(context).pop(opt),
@@ -738,7 +894,9 @@ class _JsonPasteSheetState extends State<_JsonPasteSheet> {
     final text = data?.text ?? '';
     if (text.trim().isEmpty) {
       if (!mounted) return;
-      setState(() { _errorText = 'Clipboard is empty.'; });
+      setState(() {
+        _errorText = 'Clipboard is empty.';
+      });
       return;
     }
     if (!mounted) return;
@@ -751,7 +909,9 @@ class _JsonPasteSheetState extends State<_JsonPasteSheet> {
   void _validateAndContinue() {
     final result = ImportExportService.parseJsonInput(_controller.text);
     if (!result.isValid) {
-      setState(() { _errorText = result.errorMessage; });
+      setState(() {
+        _errorText = result.errorMessage;
+      });
       return;
     }
     Navigator.of(context).pop(result);
@@ -768,9 +928,19 @@ class _JsonPasteSheetState extends State<_JsonPasteSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(widget.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              widget.title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 4),
-            Text(widget.subtitle, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            Text(
+              widget.subtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
@@ -787,15 +957,24 @@ class _JsonPasteSheetState extends State<_JsonPasteSheet> {
               style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
               decoration: InputDecoration(
                 hintText: 'Paste JSON or a shared Study Tracker message...',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               onChanged: (_) {
-                if (_errorText != null) setState(() { _errorText = null; });
+                if (_errorText != null) {
+                  setState(() {
+                    _errorText = null;
+                  });
+                }
               },
             ),
             if (_errorText != null) ...[
               const SizedBox(height: 8),
-              Text(_errorText!, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12)),
+              Text(
+                _errorText!,
+                style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12),
+              ),
             ],
             const SizedBox(height: 14),
             FilledButton.icon(
@@ -815,12 +994,16 @@ class _WeeklyImportPreviewSheet extends StatefulWidget {
   const _WeeklyImportPreviewSheet({required this.entries});
 
   @override
-  State<_WeeklyImportPreviewSheet> createState() => _WeeklyImportPreviewSheetState();
+  State<_WeeklyImportPreviewSheet> createState() =>
+      _WeeklyImportPreviewSheetState();
 }
 
 class _WeeklyImportPreviewSheetState extends State<_WeeklyImportPreviewSheet> {
   late WeeklyEntryList _editableEntries;
-  String _selectedBatch = 'ALL';
+  final SplitBatchMap _batchesBySplitSize = {};
+  final SplitSelectionMap _selectedBatchBySplit = {};
+  StringList _fallbackBatches = [];
+  String _selectedFallbackBatch = 'ALL';
   bool _replaceExisting = true;
   bool _importing = false;
 
@@ -828,23 +1011,62 @@ class _WeeklyImportPreviewSheetState extends State<_WeeklyImportPreviewSheet> {
   void initState() {
     super.initState();
     _editableEntries = List<WeeklyImportEntry>.from(widget.entries);
+    _rebuildBatchGroups();
   }
 
-  List<String> get _availableBatches {
-    final seen = <String>{};
+  void _rebuildBatchGroups() {
+    ImportExportService.annotateSplitSizes(_editableEntries);
+    final SplitSetMap grouped = {};
+    final StringSet allBatches = {};
+
     for (final e in _editableEntries) {
-      if (e.batch.isNotEmpty) seen.add(e.batch);
+      if (e.batch.isNotEmpty) allBatches.add(e.batch);
+      if (e.splitSize >= 2 && e.batch.isNotEmpty) {
+        grouped.putIfAbsent(e.splitSize, () => <String>{}).add(e.batch);
+      }
     }
-    final list = seen.toList();
-    list.sort();
-    return list;
+
+    _batchesBySplitSize.clear();
+    final splitKeys = grouped.keys.toList()..sort();
+    for (final size in splitKeys) {
+      final list = grouped[size]!.toList()..sort();
+      if (list.length >= 2) {
+        _batchesBySplitSize[size] = list;
+        final prev = _selectedBatchBySplit[size];
+        _selectedBatchBySplit[size] =
+            (prev != null && (prev == 'ALL' || list.contains(prev)))
+                ? prev
+                : 'ALL';
+      }
+    }
+    _selectedBatchBySplit
+        .removeWhere((k, _) => !_batchesBySplitSize.containsKey(k));
+
+    _fallbackBatches = allBatches.toList()..sort();
+    if (_batchesBySplitSize.isNotEmpty || _fallbackBatches.length < 2) {
+      _selectedFallbackBatch = 'ALL';
+    } else if (_selectedFallbackBatch != 'ALL' &&
+        !_fallbackBatches.contains(_selectedFallbackBatch)) {
+      _selectedFallbackBatch = 'ALL';
+    }
   }
 
   WeeklyEntryList get _visibleEntries {
-    if (_selectedBatch == 'ALL') return _editableEntries;
-    return _editableEntries
-        .where((e) => e.batch.isEmpty || e.batch == _selectedBatch)
-        .toList();
+    return _editableEntries.where((e) {
+      if (e.splitSize >= 2 && _selectedBatchBySplit.containsKey(e.splitSize)) {
+        final chosen = _selectedBatchBySplit[e.splitSize] ?? 'ALL';
+        if (chosen != 'ALL' && e.batch.isNotEmpty) {
+          return e.batch == chosen;
+        }
+        return true;
+      }
+      if (_batchesBySplitSize.isEmpty &&
+          _selectedFallbackBatch != 'ALL' &&
+          e.batch.isNotEmpty) {
+        return e.batch == _selectedFallbackBatch;
+      }
+      return true;
+    }).toList();
   }
 
   void _cycleType(WeeklyImportEntry entry) {
@@ -874,7 +1096,9 @@ class _WeeklyImportPreviewSheetState extends State<_WeeklyImportPreviewSheet> {
   Future<void> _apply() async {
     final visible = _visibleEntries;
     if (_importing || visible.isEmpty) return;
-    setState(() { _importing = true; });
+    setState(() {
+      _importing = true;
+    });
     final slots = visible.map((e) => e.toTimetableSlot()).toList();
     final added = await DatabaseHelper.instance.importWeeklyTimetable(
       slots: slots,
@@ -887,133 +1111,260 @@ class _WeeklyImportPreviewSheetState extends State<_WeeklyImportPreviewSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final batches = _availableBatches;
     final visible = _visibleEntries;
     final daySet = visible.map((e) => e.dayOfWeek).toSet();
+    final splitSizes = _batchesBySplitSize.keys.toList()..sort();
+    final overlapSlots = ImportExportService.countOverlappingSlots(visible);
+    final maxSheetHeight = MediaQuery.of(context).size.height * 0.86;
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Detected: Weekly Timetable', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text(
-              visible.length.toString() + ' session(s) across ' + daySet.length.toString() + ' day(s). Tap LEC/PRAC/TUT to change type, or × to remove.',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-            if (batches.length >= 2) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF59E0B).withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Multiple groups found — pick yours (whole-class lectures stay included):',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFB45309)),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        ChoiceChip(
-                          label: const Text('All'),
-                          selected: _selectedBatch == 'ALL',
-                          visualDensity: VisualDensity.compact,
-                          onSelected: (_) => setState(() { _selectedBatch = 'ALL'; }),
-                        ),
-                        ...batches.map((b) {
-                          return ChoiceChip(
-                            label: Text('Group ' + b),
-                            selected: _selectedBatch == b,
-                            visualDensity: VisualDensity.compact,
-                            onSelected: (_) => setState(() { _selectedBatch = b; }),
-                          );
-                        }),
-                      ],
-                    ),
-                  ],
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxSheetHeight),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Detected: Weekly Timetable',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ],
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                ChoiceChip(
-                  label: const Text('Replace Active Schedule'),
-                  selected: _replaceExisting,
-                  onSelected: (_) => setState(() { _replaceExisting = true; }),
+              const SizedBox(height: 4),
+              Text(
+                visible.length.toString() +
+                    ' session(s) across ' +
+                    daySet.length.toString() +
+                    ' day(s). Tap LEC/PRAC/TUT to change type, or × to remove.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-                ChoiceChip(
-                  label: const Text('Add Alongside'),
-                  selected: !_replaceExisting,
-                  onSelected: (_) => setState(() { _replaceExisting = false; }),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 240),
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: visible.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final entry = visible[index];
-                  final badgeColor = _typeColor(entry.sessionType, theme);
-                  final batchNote = entry.batch.isNotEmpty ? ' • Group ' + entry.batch : '';
-                  return ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => _cycleType(entry),
-                      child: Container(
-                        width: 48,
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: badgeColor.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: badgeColor.withOpacity(0.5)),
-                        ),
-                        child: Text(
-                          _typeLabel(entry.sessionType),
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: badgeColor),
+              ),
+              if (splitSizes.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF59E0B).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Pick your group for each split type (whole-class lectures stay included):',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFB45309),
                         ),
                       ),
-                    ),
-                    title: Text(entry.subjectName, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text(
-                      entry.dayOfWeek + ' • ' + _formatDisplayTime(entry.startTime) + ' – ' + _formatDisplayTime(entry.endTime) + batchNote,
-                    ),
-                    trailing: IconButton(
-                      tooltip: 'Remove',
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      onPressed: () => setState(() { _editableEntries.remove(entry); }),
-                    ),
-                  );
-                },
+                      ...splitSizes.map((size) {
+                        final groups = _batchesBySplitSize[size] ?? const [];
+                        final selected = _selectedBatchBySplit[size] ?? 'ALL';
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                size.toString() + '-part practical splits:',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF92400E),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  ChoiceChip(
+                                    label: const Text('All'),
+                                    selected: selected == 'ALL',
+                                    visualDensity: VisualDensity.compact,
+                                    onSelected: (_) => setState(() {
+                                      _selectedBatchBySplit[size] = 'ALL';
+                                    }),
+                                  ),
+                                  ...groups.map((b) {
+                                    return ChoiceChip(
+                                      label: Text('Group ' + b),
+                                      selected: selected == b,
+                                      visualDensity: VisualDensity.compact,
+                                      onSelected: (_) => setState(() {
+                                        _selectedBatchBySplit[size] = b;
+                                      }),
+                                    );
+                                  }),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ] else if (_fallbackBatches.length >= 2) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF59E0B).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Multiple groups found — pick yours (whole-class lectures stay included):',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFB45309),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('All'),
+                            selected: _selectedFallbackBatch == 'ALL',
+                            visualDensity: VisualDensity.compact,
+                            onSelected: (_) => setState(() {
+                              _selectedFallbackBatch = 'ALL';
+                            }),
+                          ),
+                          ..._fallbackBatches.map((b) {
+                            return ChoiceChip(
+                              label: Text('Group ' + b),
+                              selected: _selectedFallbackBatch == b,
+                              visualDensity: VisualDensity.compact,
+                              onSelected: (_) => setState(() {
+                                _selectedFallbackBatch = b;
+                              }),
+                            );
+                          }),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (overlapSlots > 0) ...[
+                const SizedBox(height: 8),
+                Text(
+                  overlapSlots.toString() +
+                      ' time slot(s) still overlap — pick your group above or tap × on classes you do not attend.',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFB45309),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Replace Active Schedule'),
+                    selected: _replaceExisting,
+                    onSelected: (_) => setState(() {
+                      _replaceExisting = true;
+                    }),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Add Alongside'),
+                    selected: !_replaceExisting,
+                    onSelected: (_) => setState(() {
+                      _replaceExisting = false;
+                    }),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: (_importing || visible.isEmpty) ? null : _apply,
-              icon: const Icon(Icons.check_rounded),
-              label: Text('Import ' + visible.length.toString() + ' Sessions'),
-            ),
-          ],
+              const SizedBox(height: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 240),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: visible.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final entry = visible[index];
+                    final badgeColor = _typeColor(entry.sessionType, theme);
+                    final batchNote =
+                        entry.batch.isNotEmpty ? ' • Group ' + entry.batch : '';
+                    final splitNote = entry.splitSize >= 2
+                        ? ' • ' + entry.splitSize.toString() + '-part split'
+                        : '';
+                    return ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => _cycleType(entry),
+                        child: Container(
+                          width: 48,
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: badgeColor.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(8),
+                            border:
+                                Border.all(color: badgeColor.withOpacity(0.5)),
+                          ),
+                          child: Text(
+                            _typeLabel(entry.sessionType),
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: badgeColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        entry.subjectName,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        entry.dayOfWeek +
+                            ' • ' +
+                            _formatDisplayTime(entry.startTime) +
+                            ' – ' +
+                            _formatDisplayTime(entry.endTime) +
+                            batchNote +
+                            splitNote,
+                      ),
+                      trailing: IconButton(
+                        tooltip: 'Remove',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () => setState(() {
+                          _editableEntries.remove(entry);
+                          _rebuildBatchGroups();
+                        }),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: (_importing || visible.isEmpty) ? null : _apply,
+                icon: const Icon(Icons.check_rounded),
+                label: Text('Import ' + visible.length.toString() + ' Sessions'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1025,7 +1376,8 @@ class _ExamImportPreviewSheet extends StatefulWidget {
   const _ExamImportPreviewSheet({required this.exams});
 
   @override
-  State<_ExamImportPreviewSheet> createState() => _ExamImportPreviewSheetState();
+  State<_ExamImportPreviewSheet> createState() =>
+      _ExamImportPreviewSheetState();
 }
 
 class _ExamImportPreviewSheetState extends State<_ExamImportPreviewSheet> {
@@ -1049,14 +1401,18 @@ class _ExamImportPreviewSheetState extends State<_ExamImportPreviewSheet> {
 
   ExamList get _visibleExams {
     if (_selectedRound == 'ALL') return _editableExams;
-    return _editableExams.where((e) => e.examName.trim() == _selectedRound).toList();
+    return _editableExams
+        .where((e) => e.examName.trim() == _selectedRound)
+        .toList();
   }
 
   Future<void> _checkAttendanceConflicts() async {
     final dates = _visibleExams.map((e) => e.date).toList();
     final count = await DatabaseHelper.instance.countAttendanceOnDates(dates);
     if (!mounted) return;
-    setState(() { _existingAttCount = count; });
+    setState(() {
+      _existingAttCount = count;
+    });
   }
 
   String _formatDateLabel(String isoDate) {
@@ -1075,8 +1431,11 @@ class _ExamImportPreviewSheetState extends State<_ExamImportPreviewSheet> {
   Future<void> _apply() async {
     final target = _visibleExams;
     if (_importing || target.isEmpty) return;
-    setState(() { _importing = true; });
-    final outcome = await DatabaseHelper.instance.importExamTimetable(exams: target);
+    setState(() {
+      _importing = true;
+    });
+    final outcome =
+        await DatabaseHelper.instance.importExamTimetable(exams: target);
     if (outcome.createdTasks.isNotEmpty) {
       await NotificationService.instance.requestPermission();
       for (final task in outcome.createdTasks) {
@@ -1100,11 +1459,21 @@ class _ExamImportPreviewSheetState extends State<_ExamImportPreviewSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Detected: Exam Timetable', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'Detected: Exam Timetable',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
-              visible.length.toString() + ' exam(s) across ' + distinctDays.toString() + ' date(s). Tap × to remove any entry.',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              visible.length.toString() +
+                  ' exam(s) across ' +
+                  distinctDays.toString() +
+                  ' date(s). Tap × to remove any entry.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             if (_examRounds.length >= 2) ...[
               const SizedBox(height: 10),
@@ -1116,7 +1485,9 @@ class _ExamImportPreviewSheetState extends State<_ExamImportPreviewSheet> {
                     label: const Text('All'),
                     selected: _selectedRound == 'ALL',
                     onSelected: (_) {
-                      setState(() { _selectedRound = 'ALL'; });
+                      setState(() {
+                        _selectedRound = 'ALL';
+                      });
                       _checkAttendanceConflicts();
                     },
                   ),
@@ -1125,7 +1496,9 @@ class _ExamImportPreviewSheetState extends State<_ExamImportPreviewSheet> {
                       label: Text(round),
                       selected: _selectedRound == round,
                       onSelected: (_) {
-                        setState(() { _selectedRound = round; });
+                        setState(() {
+                          _selectedRound = round;
+                        });
                         _checkAttendanceConflicts();
                       },
                     );
@@ -1142,8 +1515,14 @@ class _ExamImportPreviewSheetState extends State<_ExamImportPreviewSheet> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  'Heads up: ' + _existingAttCount.toString() + ' already-marked session(s) fall on these exam date(s) and will be cleared when marked Exam Day.',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFB45309)),
+                  'Heads up: ' +
+                      _existingAttCount.toString() +
+                      ' already-marked session(s) fall on these exam date(s) and will be cleared when marked Exam Day.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFB45309),
+                  ),
                 ),
               ),
             ],
@@ -1156,18 +1535,31 @@ class _ExamImportPreviewSheetState extends State<_ExamImportPreviewSheet> {
                 separatorBuilder: (_, __) => const Divider(height: 1),
                 itemBuilder: (context, index) {
                   final exam = visible[index];
-                  final label = exam.examName.isEmpty ? exam.subjectName : exam.examName + ': ' + exam.subjectName;
+                  final label = exam.examName.isEmpty
+                      ? exam.subjectName
+                      : exam.examName + ': ' + exam.subjectName;
                   return ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text(_formatDateLabel(exam.date) + ' • ' + _formatDisplayTime(exam.startTime) + ' – ' + _formatDisplayTime(exam.endTime)),
+                    title: Text(
+                      label,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      _formatDateLabel(exam.date) +
+                          ' • ' +
+                          _formatDisplayTime(exam.startTime) +
+                          ' – ' +
+                          _formatDisplayTime(exam.endTime),
+                    ),
                     trailing: IconButton(
                       tooltip: 'Remove',
                       visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: () {
-                        setState(() { _editableExams.remove(exam); });
+                        setState(() {
+                          _editableExams.remove(exam);
+                        });
                         _checkAttendanceConflicts();
                       },
                     ),
@@ -1193,24 +1585,33 @@ class _BackupRestorePreviewSheet extends StatefulWidget {
   const _BackupRestorePreviewSheet({required this.backup});
 
   @override
-  State<_BackupRestorePreviewSheet> createState() => _BackupRestorePreviewSheetState();
+  State<_BackupRestorePreviewSheet> createState() =>
+      _BackupRestorePreviewSheetState();
 }
 
-class _BackupRestorePreviewSheetState extends State<_BackupRestorePreviewSheet> {
+class _BackupRestorePreviewSheetState
+    extends State<_BackupRestorePreviewSheet> {
   bool _restoring = false;
 
   Future<void> _restore() async {
     if (_restoring) return;
-    setState(() { _restoring = true; });
+    setState(() {
+      _restoring = true;
+    });
     try {
       final restored = await ImportExportService.applyFullBackup(widget.backup);
       if (!mounted) return;
       Navigator.of(context).pop(restored);
     } catch (e) {
       if (!mounted) return;
-      setState(() { _restoring = false; });
+      setState(() {
+        _restoring = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Restore failed: ' + e.toString()), behavior: SnackBarBehavior.floating),
+        SnackBar(
+          content: Text('Restore failed: ' + e.toString()),
+          behavior: SnackBarBehavior.floating,
+        ),
       );
     }
   }
@@ -1219,7 +1620,8 @@ class _BackupRestorePreviewSheetState extends State<_BackupRestorePreviewSheet> 
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final b = widget.backup;
-    final dateText = b.exportedAt.length >= 10 ? b.exportedAt.substring(0, 10) : 'Unknown date';
+    final dateText =
+        b.exportedAt.length >= 10 ? b.exportedAt.substring(0, 10) : 'Unknown date';
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -1227,10 +1629,21 @@ class _BackupRestorePreviewSheetState extends State<_BackupRestorePreviewSheet> 
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Detected: Full App Backup', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'Detected: Full App Backup',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 4),
-            Text('Backup date: ' + dateText + '. Restoring replaces your current local data and reschedules pending alerts.',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            Text(
+              'Backup date: ' +
+                  dateText +
+                  '. Restoring replaces your current local data and reschedules pending alerts.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 12),
             Wrap(
               spacing: 6,
@@ -1282,7 +1695,12 @@ class _ExportJsonDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(subtitle + ' (' + kb + ' KB)', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            Text(
+              subtitle + ' (' + kb + ' KB)',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 10),
             Container(
               constraints: const BoxConstraints(maxHeight: 240),
@@ -1293,14 +1711,20 @@ class _ExportJsonDialog extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: SingleChildScrollView(
-                child: SelectableText(jsonText, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+                child: SelectableText(
+                  jsonText,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                ),
               ),
             ),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
         if (shareMessageText != null)
           TextButton(
             onPressed: () async {
@@ -1308,7 +1732,10 @@ class _ExportJsonDialog extends StatelessWidget {
               if (!context.mounted) return;
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Timetable + friend guide copied!'), behavior: SnackBarBehavior.floating),
+                const SnackBar(
+                  content: Text('Timetable + friend guide copied!'),
+                  behavior: SnackBarBehavior.floating,
+                ),
               );
             },
             child: const Text('Copy w/ Guide'),
@@ -1319,7 +1746,10 @@ class _ExportJsonDialog extends StatelessWidget {
             if (!context.mounted) return;
             Navigator.pop(context);
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('JSON copied to clipboard!'), behavior: SnackBarBehavior.floating),
+              const SnackBar(
+                content: Text('JSON copied to clipboard!'),
+                behavior: SnackBarBehavior.floating,
+              ),
             );
           },
           icon: const Icon(Icons.copy_rounded, size: 18),
