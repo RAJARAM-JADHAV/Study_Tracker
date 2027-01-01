@@ -1668,4 +1668,374 @@ class _ExamImportPreviewSheetState extends State<_ExamImportPreviewSheet> {
   bool _importing = false;
 
   @override
-  void init
+  void initState() {
+    super.initState();
+    _editableExams = List<ExamSeedRow>.from(widget.exams);
+    final seen = <String>{};
+    for (final exam in widget.exams) {
+      final name = exam.examName.trim();
+      if (name.isNotEmpty && seen.add(name)) _examRounds.add(name);
+    }
+    _checkAttendanceConflicts();
+  }
+
+  ExamList get _visibleExams {
+    if (_selectedRound == 'ALL') return _editableExams;
+    return _editableExams
+        .where((e) => e.examName.trim() == _selectedRound)
+        .toList();
+  }
+
+  Future<void> _checkAttendanceConflicts() async {
+    final dates = _visibleExams.map((e) => e.date).toList();
+    final count = await DatabaseHelper.instance.countAttendanceOnDates(dates);
+    if (!mounted) return;
+    setState(() {
+      _existingAttCount = count;
+    });
+  }
+
+  String _formatDateLabel(String isoDate) {
+    final parts = isoDate.split('-');
+    if (parts.length == 3) {
+      final y = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      final d = int.tryParse(parts[2]);
+      if (y != null && m != null && d != null) {
+        return DateFormat('EEE, d MMM yyyy').format(DateTime(y, m, d));
+      }
+    }
+    return isoDate;
+  }
+
+  Future<void> _apply() async {
+    final target = _visibleExams;
+    if (_importing || target.isEmpty) return;
+    setState(() {
+      _importing = true;
+    });
+    final outcome =
+        await DatabaseHelper.instance.importExamTimetable(exams: target);
+    if (outcome.createdTasks.isNotEmpty) {
+      await NotificationService.instance.requestPermission();
+      for (final task in outcome.createdTasks) {
+        await NotificationService.instance.scheduleTaskReminders(task);
+      }
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(outcome);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final visible = _visibleExams;
+    final distinctDays = visible.map((e) => e.date).toSet().length;
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Detected: Exam Timetable',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              visible.length.toString() +
+                  ' exam(s) across ' +
+                  distinctDays.toString() +
+                  ' date(s). Tap × to remove any entry.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (_examRounds.length >= 2) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  ChoiceChip(
+                    label: const Text('All'),
+                    selected: _selectedRound == 'ALL',
+                    onSelected: (_) {
+                      setState(() {
+                        _selectedRound = 'ALL';
+                      });
+                      _checkAttendanceConflicts();
+                    },
+                  ),
+                  ..._examRounds.map((round) {
+                    return ChoiceChip(
+                      label: Text(round),
+                      selected: _selectedRound == round,
+                      onSelected: (_) {
+                        setState(() {
+                          _selectedRound = round;
+                        });
+                        _checkAttendanceConflicts();
+                      },
+                    );
+                  }),
+                ],
+              ),
+            ],
+            if (_existingAttCount > 0) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B).withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'Heads up: ' +
+                      _existingAttCount.toString() +
+                      ' already-marked session(s) fall on these exam date(s) and will be cleared when marked Exam Day.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFB45309),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 260),
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: visible.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final exam = visible[index];
+                  final label = exam.examName.isEmpty
+                      ? exam.subjectName
+                      : exam.examName + ': ' + exam.subjectName;
+                  return ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      label,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      _formatDateLabel(exam.date) +
+                          ' • ' +
+                          _formatDisplayTime(exam.startTime) +
+                          ' – ' +
+                          _formatDisplayTime(exam.endTime),
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Remove',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: () {
+                        setState(() {
+                          _editableExams.remove(exam);
+                        });
+                        _checkAttendanceConflicts();
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: (_importing || visible.isEmpty) ? null : _apply,
+              icon: const Icon(Icons.check_rounded),
+              label: Text('Apply ' + visible.length.toString() + ' Exams'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BackupRestorePreviewSheet extends StatefulWidget {
+  final ParsedBackupData backup;
+  const _BackupRestorePreviewSheet({required this.backup});
+
+  @override
+  State<_BackupRestorePreviewSheet> createState() =>
+      _BackupRestorePreviewSheetState();
+}
+
+class _BackupRestorePreviewSheetState
+    extends State<_BackupRestorePreviewSheet> {
+  bool _restoring = false;
+
+  Future<void> _restore() async {
+    if (_restoring) return;
+    setState(() {
+      _restoring = true;
+    });
+    try {
+      final restored = await ImportExportService.applyFullBackup(widget.backup);
+      if (!mounted) return;
+      Navigator.of(context).pop(restored);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _restoring = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Restore failed: ' + e.toString()),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final b = widget.backup;
+    final dateText =
+        b.exportedAt.length >= 10 ? b.exportedAt.substring(0, 10) : 'Unknown date';
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Detected: Full App Backup',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Backup date: ' +
+                  dateText +
+                  '. Restoring replaces your current local data and reschedules pending alerts.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _CountPill(label: b.lectureCount.toString() + ' timetable rows'),
+                _CountPill(label: b.attendanceCount.toString() + ' attendance'),
+                _CountPill(label: b.reportCount.toString() + ' reports'),
+                _CountPill(label: b.syllabusCount.toString() + ' topics'),
+                _CountPill(label: b.taskCount.toString() + ' tasks'),
+                _CountPill(label: b.focusCount.toString() + ' focus'),
+              ],
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _restoring ? null : _restore,
+              icon: const Icon(Icons.restore_rounded),
+              label: Text(_restoring ? 'Restoring...' : 'Restore Backup Now'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExportJsonDialog extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final String jsonText;
+  final String? shareMessageText;
+
+  const _ExportJsonDialog({
+    required this.title,
+    required this.subtitle,
+    required this.jsonText,
+    this.shareMessageText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final kb = (jsonText.length / 1024.0).toStringAsFixed(1);
+    return AlertDialog(
+      title: Text(title),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              subtitle + ' (' + kb + ' KB)',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              constraints: const BoxConstraints(maxHeight: 240),
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.6),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: SingleChildScrollView(
+                child: SelectableText(
+                  jsonText,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+        if (shareMessageText != null)
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: shareMessageText!));
+              if (!context.mounted) return;
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Timetable + friend guide copied!'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+            child: const Text('Copy w/ Guide'),
+          ),
+        FilledButton.icon(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: jsonText));
+            if (!context.mounted) return;
+            Navigator.pop(context);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('JSON copied to clipboard!'),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          },
+          icon: const Icon(Icons.copy_rounded, size: 18),
+          label: const Text('Copy JSON'),
+        ),
+      ],
+    );
+  }
+}
