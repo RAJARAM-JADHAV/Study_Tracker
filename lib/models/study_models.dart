@@ -3,7 +3,7 @@ import 'dart:convert';
 class TimetableSlot {
   final int? id;
   final String dayOfWeek; // 'Monday' .. 'Sunday'
-  final String subjectCode;
+  final String subjectCode; // optional, used mainly with Syllabus
   final String subjectName;
   final String startTime; // 'HH:mm' (24-hr for sorting)
   final String endTime; // 'HH:mm'
@@ -14,7 +14,7 @@ class TimetableSlot {
   const TimetableSlot({
     this.id,
     required this.dayOfWeek,
-    required this.subjectCode,
+    this.subjectCode = '',
     required this.subjectName,
     required this.startTime,
     required this.endTime,
@@ -38,13 +38,41 @@ class TimetableSlot {
   factory TimetableSlot.fromMap(Map<String, Object?> map) => TimetableSlot(
         id: map['id'] as int?,
         dayOfWeek: map['day_of_week'] as String,
-        subjectCode: map['subject_code'] as String,
+        subjectCode: map['subject_code'] as String? ?? '',
         subjectName: map['subject_name'] as String,
         startTime: map['start_time'] as String,
         endTime: map['end_time'] as String,
         isExtra: (map['is_extra'] as int? ?? 0) == 1,
         extraDate: map['extra_date'] as String?,
         isActive: (map['is_active'] as int? ?? 1) == 1,
+      );
+}
+
+class LectureOverride {
+  final int slotId;
+  final String date; // 'YYYY-MM-DD'
+  final String subjectCode;
+  final String subjectName;
+
+  const LectureOverride({
+    required this.slotId,
+    required this.date,
+    this.subjectCode = '',
+    required this.subjectName,
+  });
+
+  Map<String, Object?> toMap() => {
+        'slot_id': slotId,
+        'date': date,
+        'subject_code': subjectCode,
+        'subject_name': subjectName,
+      };
+
+  factory LectureOverride.fromMap(Map<String, Object?> map) => LectureOverride(
+        slotId: map['slot_id'] as int,
+        date: map['date'] as String,
+        subjectCode: map['subject_code'] as String? ?? '',
+        subjectName: map['subject_name'] as String? ?? '',
       );
 }
 
@@ -118,7 +146,7 @@ class SubjectAttendanceStat {
   final int total;
 
   const SubjectAttendanceStat({
-    required this.subjectCode,
+    this.subjectCode = '',
     required this.subjectName,
     required this.attended,
     required this.total,
