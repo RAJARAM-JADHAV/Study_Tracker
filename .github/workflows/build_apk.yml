@@ -2,7 +2,8 @@ name: Build Flutter APK
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -32,6 +33,40 @@ jobs:
             flutter create . --project-name study_tracker --platforms=android --org com.rajaram.studytracker
           fi
 
+      - name: Apply custom app icon
+        run: |
+          if [ -f "assets/icon/app_icon.png" ]; then
+            if ! python3 -c "import PIL" >/dev/null 2>&1; then
+              python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+            fi
+            python3 - <<'EOF'
+          import os
+          from PIL import Image
+
+          src = "assets/icon/app_icon.png"
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          img = Image.open(src).convert("RGBA")
+          side = max(img.width, img.height)
+          square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+          square.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
+          resampler = getattr(Image, "Resampling", Image).LANCZOS
+          for folder, px in sizes.items():
+              out_dir = os.path.join("android", "app", "src", "main", "res", folder)
+              os.makedirs(out_dir, exist_ok=True)
+              square.resize((px, px), resampler).save(
+                  os.path.join(out_dir, "ic_launcher.png"), "PNG"
+              )
+          EOF
+          else
+            echo "No assets/icon/app_icon.png found, keeping default icon."
+          fi
+
       - name: Fix Kotlin version mismatch
         run: |
           if [ -f "android/settings.gradle" ]; then
@@ -39,47 +74,44 @@ jobs:
           fi
           if [ -f "android/build.gradle" ]; then
             sed -i 's/1\.7\.10/1.8.22/g' android/build.gradle
-            if ! grep -q "kotlin-stdlib:1.8.22" android/build.gradle; then
-              printf "\nsubprojects {\n    project.configurations.all {\n        resolutionStrategy {\n            force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'\n            force 'org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22'\n            force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'\n            force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'\n        }\n    }\n}\n" >> android/build.gradle
-            fi
           fi
 
       - name: Add ProGuard rules for release shrinking
         run: |
-          cat << 'EOF' > android/app/proguard-rules.pro
-          -keepattributes InnerClasses
+          cat <<'EOF' > android/app/proguard-rules.pro
+          -keep class com.dexterous.** { *; }
+          -keep class com.google.gson.** { *; }
           -keepattributes Signature
           -keepattributes *Annotation*
-          -dontwarn sun.misc.**
-          -keep class com.dexterous.flutterlocalnotifications.** { *; }
-          -keep class com.google.gson.** { *; }
-          -keep class * extends com.google.gson.reflect.TypeToken { *; }
-          -keep class com.google.gson.internal.** { *; }
-          -keep class com.google.gson.stream.** { *; }
+          -dontwarn com.dexterous.**
+          -dontwarn com.google.gson.**
           EOF
 
       - name: Enable R8 shrinking in release build
         run: |
-          python3 - << 'EOF'
-          import pathlib, re
+          python3 - <<'EOF'
+          import re
 
-          gradle_path = pathlib.Path("android/app/build.gradle")
-          if gradle_path.exists():
-              text = gradle_path.read_text(encoding="utf-8")
-              pattern = r"(buildTypes\s*\{\s*release\s*\{[\s\S]*?signingConfig\s*=?\s*signingConfigs\.debug)"
-              replacement = (
-                  "\\1\n"
-                  "            minifyEnabled true\n"
-                  "            shrinkResources true\n"
-                  "            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
+          path = "android/app/build.gradle"
+          with open(path, "r") as f:
+              content = f.read()
+
+          if "minifyEnabled" not in content:
+              def inject(match):
+                  return (
+                      match.group(0)
+                      + "\n            minifyEnabled true"
+                      + "\n            shrinkResources true"
+                      + "\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
+                  )
+              updated = re.sub(
+                  r"signingConfig\s*=?\s*signingConfigs\.debug",
+                  inject,
+                  content,
+                  count=1,
               )
-              if "minifyEnabled true" not in text:
-                  new_text, count = re.subn(pattern, replacement, text, count=1)
-                  if count == 1:
-                      gradle_path.write_text(new_text, encoding="utf-8")
-                      print("Updated android/app/build.gradle with R8 shrinking.")
-                  else:
-                      print("Release block pattern not matched; keeping default build.gradle.")
+              with open(path, "w") as f:
+                  f.write(updated)
           EOF
 
       - name: Install dependencies
@@ -96,11 +128,9 @@ jobs:
         with:
           name: study-tracker-arm64-apk
           path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-          retention-days: 14
 
       - name: Upload ARMv7 APK (older 32-bit phones)
         uses: actions/upload-artifact@v4
         with:
           name: study-tracker-armv7-apk
           path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-          retention-days: 14
