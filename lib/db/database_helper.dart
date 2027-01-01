@@ -357,7 +357,6 @@ class DatabaseHelper {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
 
-      // If attendance was already marked for this slot today, update it to the substitute subject
       await txn.update(
         'attendance_records',
         {
@@ -679,7 +678,6 @@ class DatabaseHelper {
       return;
     }
 
-    // 'holiday' or 'exam': exclude day from attendance %
     await db.transaction((txn) async {
       await txn.insert(
         'day_statuses',
@@ -916,6 +914,168 @@ class DatabaseHelper {
       orderBy: 'year_month DESC',
     );
     return allRows.map((row) => MonthlyReport.fromMap(row)).toList();
+  }
+
+  // ---- Syllabus CRUD (Fully Editable + Anti-Duplicate Code Import) ----
+  Future<List<SyllabusItem>> getSyllabusItemsForSemester(int semester) async {
+    final db = await database;
+    final rows = await db.query(
+      'syllabus_items',
+      where: 'semester = ?',
+      whereArgs: [semester],
+      orderBy: 'id ASC',
+    );
+    return rows.map((row) => SyllabusItem.fromMap(row)).toList();
+  }
+
+  Future<int> insertSyllabusItem(SyllabusItem item) async {
+    final db = await database;
+    final data = item.toMap();
+    data.remove('id');
+    return db.insert('syllabus_items', data);
+  }
+
+  Future<int> insertSyllabusBatch(List<SyllabusItem> items) async {
+    if (items.isEmpty) return 0;
+    final db = await database;
+    int added = 0;
+
+    await db.transaction((txn) async {
+      final existingRows = await txn.query(
+        'syllabus_items',
+        columns: ['semester', 'subject_name', 'module_name', 'topic_title'],
+      );
+      final existingKeys = <String>{};
+      for (final row in existingRows) {
+        final key =
+            '${row['semester']}|${(row['subject_name'] as String? ?? '').trim().toLowerCase()}|${(row['module_name'] as String? ?? '').trim().toLowerCase()}|${(row['topic_title'] as String? ?? '').trim().toLowerCase()}';
+        existingKeys.add(key);
+      }
+
+      for (final item in items) {
+        final key =
+            '${item.semester}|${item.subjectName.trim().toLowerCase()}|${item.moduleName.trim().toLowerCase()}|${item.topicTitle.trim().toLowerCase()}';
+        if (existingKeys.contains(key)) continue;
+        final data = item.toMap();
+        data.remove('id');
+        await txn.insert('syllabus_items', data);
+        existingKeys.add(key);
+        added++;
+      }
+    });
+
+    return added;
+  }
+
+  Future<void> updateSyllabusItem(SyllabusItem item) async {
+    final itemId = item.id;
+    if (itemId == null) return;
+    final db = await database;
+    final data = item.toMap();
+    data.remove('id');
+    await db.update(
+      'syllabus_items',
+      data,
+      where: 'id = ?',
+      whereArgs: [itemId],
+    );
+  }
+
+  Future<void> toggleSyllabusCompleted(int id, bool isCompleted) async {
+    final db = await database;
+    await db.update(
+      'syllabus_items',
+      {'is_completed': isCompleted ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> toggleSyllabusPyq(int id, bool isPyq) async {
+    final db = await database;
+    await db.update(
+      'syllabus_items',
+      {'is_pyq': isPyq ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> deleteSyllabusItem(int id) async {
+    final db = await database;
+    await db.delete(
+      'syllabus_items',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> renameSyllabusSubject({
+    required int semester,
+    required String oldName,
+    required String newName,
+    required String newCode,
+  }) async {
+    final db = await database;
+    await db.update(
+      'syllabus_items',
+      {
+        'subject_name': newName.trim(),
+        'subject_code': newCode.trim().toUpperCase(),
+      },
+      where: 'semester = ? AND LOWER(subject_name) = ?',
+      whereArgs: [semester, oldName.trim().toLowerCase()],
+    );
+  }
+
+  Future<void> deleteSyllabusSubject({
+    required int semester,
+    required String subjectName,
+  }) async {
+    final db = await database;
+    await db.delete(
+      'syllabus_items',
+      where: 'semester = ? AND LOWER(subject_name) = ?',
+      whereArgs: [semester, subjectName.trim().toLowerCase()],
+    );
+  }
+
+  Future<void> renameSyllabusModule({
+    required int semester,
+    required String subjectName,
+    required String oldModuleName,
+    required String newModuleName,
+  }) async {
+    final db = await database;
+    await db.update(
+      'syllabus_items',
+      {'module_name': newModuleName.trim()},
+      where:
+          'semester = ? AND LOWER(subject_name) = ? AND LOWER(module_name) = ?',
+      whereArgs: [
+        semester,
+        subjectName.trim().toLowerCase(),
+        oldModuleName.trim().toLowerCase(),
+      ],
+    );
+  }
+
+  Future<void> deleteSyllabusModule({
+    required int semester,
+    required String subjectName,
+    required String moduleName,
+  }) async {
+    final db = await database;
+    await db.delete(
+      'syllabus_items',
+      where:
+          'semester = ? AND LOWER(subject_name) = ? AND LOWER(module_name) = ?',
+      whereArgs: [
+        semester,
+        subjectName.trim().toLowerCase(),
+        moduleName.trim().toLowerCase(),
+      ],
+    );
   }
 
   // ---- Focus Hours Math ----
