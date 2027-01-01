@@ -6,6 +6,9 @@ import '../models/study_models.dart';
 
 typedef SlotStatusMap = Map<int, String>;
 typedef OverrideMap = Map<int, LectureOverride>;
+typedef JsonMap = Map<String, dynamic>;
+typedef DbRow = Map<String, Object?>;
+typedef DbRowList = List<DbRow>;
 
 class DailyFocusTotal {
   final String date; // 'YYYY-MM-DD'
@@ -1437,7 +1440,7 @@ class DatabaseHelper {
     );
   }
 
-  Future> exportFullDatabaseMap() async {
+  Future<JsonMap> exportFullDatabaseMap() async {
     final db = await database;
     final tables = <String, dynamic>{};
     for (final tableName in _tableColumns.keys) {
@@ -1447,14 +1450,14 @@ class DatabaseHelper {
     return tables;
   }
 
-  Future<void> restoreFullDatabaseMap(Map<String, dynamic> rawTables) async {
-    final sanitized = <String, List>>{};
+  Future<void> restoreFullDatabaseMap(JsonMap rawTables) async {
+    final sanitized = <String, DbRowList>{};
 
     for (final entry in _tableColumns.entries) {
       final tableName = entry.key;
       final allowedCols = entry.value.toSet();
       final rawList = rawTables[tableName];
-      final cleanRows = >[];
+      final cleanRows = <DbRow>[];
 
       if (rawList != null) {
         if (rawList is! List) {
